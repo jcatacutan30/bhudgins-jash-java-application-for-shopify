@@ -1,0 +1,47 @@
+apply plugin: 'java'
+apply plugin: 'application'
+
+repositories {
+    jcenter()
+}
+
+configurations {
+	extraLibs
+}
+
+dependencies {
+
+    compile 'com.google.guava:guava:20.0'
+    compile 'mysql:mysql-connector-java:6.0.6'
+    compile group: 'com.fasterxml.jackson.core', name: 'jackson-databind', version: '2.0.1'
+    compile group: 'com.fasterxml.jackson.core', name: 'jackson-databind', version: '2.0.1'
+    compile 'org.apache.commons:commons-dbcp2:2.1'
+    compile 'org.apache.commons:commons-lang3:3.5'
+    compile 'com.jtattoo:JTattoo:1.6.11'
+    compile 'org.apache.httpcomponents:httpclient:4.5.3'
+	compile 'org.apache.httpcomponents:httpmime:4.5.3'
+    
+    extraLibs 'mysql:mysql-connector-java:6.0.6'
+    extraLibs 'com.google.guava:guava:20.0'
+    extraLibs 'com.fasterxml.jackson.core:jackson-databind:2.0.1'
+    extraLibs 'org.apache.commons:commons-dbcp2:2.1'
+    extraLibs 'org.apache.commons:commons-lang3:3.5'
+    extraLibs 'com.jtattoo:JTattoo:1.6.11'
+    extraLibs 'org.apache.httpcomponents:httpclient:4.5.3'
+	extraLibs 'org.apache.httpcomponents:httpmime:4.5.3'
+    
+    configurations.compile.extendsFrom(configurations.extraLibs)
+}
+
+mainClassName = "jash.Jash"
+
+jar {
+    manifest {
+        attributes("Author": "Bobby Hudgins",
+        			"Main-Class": "jash.Jash")
+    }
+    
+    from {
+    	configurations.extraLibs.collect { it.isDirectory() ? it : zipTree(it) }
+	}
+}
