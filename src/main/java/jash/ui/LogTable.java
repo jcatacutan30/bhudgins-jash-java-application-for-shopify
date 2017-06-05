@@ -29,7 +29,6 @@ public class LogTable extends JTable{
 		
 		scroller = new JScrollPane(this);
 		scroller.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_ALWAYS);
-		scroller.setPreferredSize(new Dimension(250, 300));
 
 		model = new GenerationTableModel();
 		
@@ -55,8 +54,6 @@ public class LogTable extends JTable{
 		};
 		
 		updater.start();
-
-		// addSampleRecords();
 	}
 	
 	private synchronized void fireTableDataChanged() {
@@ -94,12 +91,5 @@ public class LogTable extends JTable{
 	
 	public void updateProductId(String label, long prodId) {
 		model.setProductId(label, prodId);
-	}
-	
-	public void addSampleRecords() {
-		model.addRecord(new GenerationTableData("BOB", 5));
-		model.addRecord(new GenerationTableData("DEE", 3));
-		model.addRecord(new GenerationTableData("DKE", 6));
-		model.addRecord(new GenerationTableData("HTH", 2));
 	}
 }

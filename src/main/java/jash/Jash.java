@@ -33,8 +33,9 @@ public class Jash extends Helper {
 			loadProperties();
 			
 			if (!SystemUtils.IS_OS_MAC) {
-				UIManager.setLookAndFeel("javax.swing.plaf.nimbus.NimbusLookAndFeel");
-			}			
+				UIManager.setLookAndFeel("com.alee.laf.WebLookAndFeel");
+			}
+			
 			
 		} catch (ClassNotFoundException | InstantiationException | IllegalAccessException
 				| UnsupportedLookAndFeelException e) {

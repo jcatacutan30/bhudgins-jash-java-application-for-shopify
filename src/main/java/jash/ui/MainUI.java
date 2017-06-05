@@ -24,7 +24,7 @@ public class MainUI extends JFrame{
 		setLayout(new BorderLayout());
 		setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 		
-		setMinimumSize(new Dimension(900, 600));
+		setMinimumSize(new Dimension(700, 450));
 		
 		leftPanel = new LeftPanel(this);
 		rightPanel = new RightPanel(this);
