@@ -15,6 +15,6 @@ public class RightPanel extends JPanel{
 		
 		MainUI.addJComp(this, "rightPanel", BorderLayout.CENTER);
 		
-		new MainLogArea(this, 0, 0);
+		new LogTable(this, 0, 0);
 	}
 }

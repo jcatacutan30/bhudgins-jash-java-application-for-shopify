@@ -148,11 +148,11 @@ public class AdminProducts extends AbstractRequest{
 			JsonNode variants = product.path("variants");
 			Iterator<JsonNode> vElems = variants.elements();
 			
-			Map<String, Long> pVars = new HashMap<>();
+			List<Long> pVars = new ArrayList<>();
 			while (vElems.hasNext()) {
 				
 				JsonNode variant = vElems.next();
-				pVars.put(variant.path("sku").asText(), variant.path("id").asLong());
+				pVars.add(variant.path("id").asLong());
 			}
 			
 			JsonNode images = product.path("images");

@@ -4,26 +4,20 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Map.Entry;
-
-import com.fasterxml.jackson.databind.JsonNode;
 
 import jash.Helper;
 import jash.JashException;
-import jash.api.AdminProducts;
-import jash.api.AdminVariants;
-import jash.api.ApiAction;
-import jash.api.RequestListener;
-import jash.api.Response;
 import jash.api.entity.SProduct;
 import jash.api.entity.SProductVariant;
+import jash.entity.GenerationTableData;
 import jash.entity.Product;
 import jash.logging.JLog;
 import jash.model.Database;
+import jash.ui.LogTable;
+import jash.ui.MainUI;
 
 public class Generator extends Thread implements ProcessListener{
 	
@@ -129,6 +123,10 @@ public class Generator extends Thread implements ProcessListener{
 						new ArrayList<>(variants), new ArrayList<>(images)
 					);
 				
+				GenerationTableData dta = new GenerationTableData(variantLabel, variants.size());
+				((LogTable) MainUI.getJComp("generationTable")).addRecord(dta);
+				
+				
 				ProductBuilder builder = new ProductBuilder(prod, variantLabel);
 
 				synchronized(builderCountLock) {
@@ -136,7 +134,8 @@ public class Generator extends Thread implements ProcessListener{
 				}
 				
 				builder.addListener(this);
-				builder.start();
+				Helper.startThread(builder);				
+				Helper.sleep(2000);
 				
 				
 				//****************** Clear caches / product
@@ -144,8 +143,6 @@ public class Generator extends Thread implements ProcessListener{
 				variants = new ArrayList<>();
 				images = new ArrayList<>();
 				description = "";
-				
-				return;
 			}
 
 			variantLabel = rs.getString("VariantLabel");
@@ -173,6 +170,9 @@ public class Generator extends Thread implements ProcessListener{
 			productBuildersCount--;
 			
 			if (productBuildersCount == 0) {
+				
+				JLog.info("Generation done");
+				
 				for (ProcessListener l : listeners)
 					l.processDone(result);
 			}
@@ -186,6 +186,9 @@ public class Generator extends Thread implements ProcessListener{
 			productBuildersCount--;
 			
 			if (productBuildersCount == 0) {
+				
+				JLog.info("Generation done but with errors");
+				
 				for (ProcessListener l : listeners)
 					l.processError(e);;
 			}

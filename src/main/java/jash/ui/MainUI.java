@@ -13,6 +13,7 @@ public class MainUI extends JFrame{
 	
 	private LeftPanel leftPanel;
 	private RightPanel rightPanel;
+	private BottomPanel bottomPanel;
 	public static MainUI frame;
 
 	public MainUI() {
@@ -27,6 +28,7 @@ public class MainUI extends JFrame{
 		
 		leftPanel = new LeftPanel(this);
 		rightPanel = new RightPanel(this);
+		bottomPanel = new BottomPanel(this);
 
 		setLocationRelativeTo(null);
 	}

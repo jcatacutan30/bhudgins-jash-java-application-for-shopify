@@ -20,13 +20,14 @@ import jash.generation.ProcessListener;
 import jash.generation.Generator;
 import jash.logging.JLog;
 
-public class TestButton extends JButton implements ActionListener, ProcessListener{
+public class GenerateButton extends JButton implements ActionListener, ProcessListener{
 
-	public TestButton(JPanel panel, int x, int y) {
+	public GenerateButton(JPanel panel, int x, int y) {
 		
-		super("Test Button!");
+		super("Generate");
 
-		GridBagConstraints c = GBCHelper.create(x, y);
+		GridBagConstraints c = GBCHelper.create(1, y);
+		c.anchor = GridBagConstraints.LINE_END;
 		MainUI.addJComp(panel, this, "testButton", c);
 		
 		addActionListener(this);
@@ -42,7 +43,8 @@ public class TestButton extends JButton implements ActionListener, ProcessListen
 		// req.addListener(this);
 		// req.start();
 		
-		Generator gen = new Generator(1, 18);
+		// Generator gen = new Generator(1, 10860);
+		Generator gen = new Generator(1, 10862);
 		gen.addListener(this);
 		gen.start();
 	}
@@ -50,7 +52,6 @@ public class TestButton extends JButton implements ActionListener, ProcessListen
 	@Override
 	public void processDone(Map<String, Object> result) {
 		
-		JLog.info("Generation done");
 	}
 
 	@Override

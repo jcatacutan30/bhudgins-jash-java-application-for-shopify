@@ -8,6 +8,7 @@ import java.util.Map.Entry;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import jash.Helper;
 import jash.JashException;
 import jash.api.AdminProducts;
 import jash.api.AdminVariants;
@@ -16,11 +17,16 @@ import jash.api.RequestListener;
 import jash.api.Response;
 import jash.api.entity.SProduct;
 import jash.logging.JLog;
+import jash.ui.GenerationTableModel;
+import jash.ui.LogTable;
+import jash.ui.MainUI;
 
 public class ProductBuilder extends Thread implements RequestListener{
 	
 	private SProduct product;
 	private String variantLabel;
+	
+	private Long productId;
 	
 	private int variantCount;
 	private int updatedVariantCount;
@@ -48,7 +54,8 @@ public class ProductBuilder extends Thread implements RequestListener{
 		AdminProducts req = new AdminProducts(ApiAction.PRODUCTS_CREATE, product);
 		req.setRequestName("Product creation: " + variantLabel);
 		req.addListener(this);
-		req.start();
+
+		Helper.startThread(req);
 	}
 
 	@Override
@@ -58,25 +65,32 @@ public class ProductBuilder extends Thread implements RequestListener{
 		
 		if (action.equals(ApiAction.PRODUCTS_CREATE)) {
 			
+			productId = response.getJsonNode().path("product").path("id").asLong();
+			
 			@SuppressWarnings("unchecked")
-			Map<String, Long> variants = (Map<String, Long>) response.data.get("variants");
+			List<Long> variants = (List<Long>) response.data.get("variants");
 			
 			@SuppressWarnings("unchecked")
 			Map<Integer, Long> images = (Map<Integer, Long>) response.data.get("images");
 			
+			((LogTable) MainUI.getJComp("generationTable")).updateProductId(variantLabel, productId);
+			JLog.info((String) response.data.get("requestName") + " - ok - " + productId);
+			
 			variantCount = variants.size();
 			int imagePos = images.size() - variants.size() + 1;
+			int ctr = 1;
 			
-			for (Entry<String, Long> v : variants.entrySet()) {
+			for (Long vId : variants) {
 				
 				Map<String, Long> params = new HashMap<>();
-				params.put("variantId", v.getValue());
+				params.put("variantId", vId);
 				params.put("imageId", images.get(imagePos));
 				
 				AdminVariants req = new AdminVariants(params);
-				req.setRequestName("VariantUpdate: " + v.getValue() + " from " + response.data.get("requestName"));
+				req.setRequestName(productId + " variant " + ctr + " of " + variants.size() + " update: " + vId);
 				req.addListener(this);
-				req.start();
+				
+				Helper.startThread(req);
 				
 				imagePos++;
 			}
@@ -87,29 +101,33 @@ public class ProductBuilder extends Thread implements RequestListener{
 			JsonNode root = response.getJsonNode();
 
 			if (root.has("errors"))
-			{
-				
-				JsonNode errors = root.path("errors");
-				JLog.error("Request error" + errors.asText());
-				JLog.error("Retrying: " + response.data.get("requestName"));
-				
+			{	
 				AdminVariants req = new AdminVariants(response.data.get("parameter"));
-				req.setRequestName("VariantUpdate: Error and retried variant update");
+				req.setRequestName("Retried: " + response.data.get("requestName"));
 				req.addListener(this);
-				req.start();
+
+				Helper.startThread(req);
 			}
 			else {
 				
 				synchronized(variantUpdateLock) {
 					
 					updatedVariantCount++;
+					((LogTable) MainUI.getJComp("generationTable")).incrementRevisedVariant(productId);
+					
+					LogTable logTable = (LogTable) MainUI.getJComp("generationTable");
+					GenerationTableModel model = (GenerationTableModel) logTable.getModel();
+					model.setProductId(variantLabel, productId);
 					
 					if (updatedVariantCount == variantCount) {
 						
-						JLog.info((String) response.data.get("requestName") + " - ok");
+						JLog.info("Updated: " + productId);
+						
+						Map<String, Object> result = new HashMap<>();
+						result.put("processName", variantLabel);
 						
 						for (ProcessListener l : listeners)
-							l.processDone(new HashMap<>());
+							l.processDone(result);
 					}
 				}
 			}

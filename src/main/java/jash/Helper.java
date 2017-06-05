@@ -47,6 +47,25 @@ public class Helper {
 		return rs.next();
 	}
 	
+	public static void startThread(Thread thread) {
+		
+		boolean started = false;
+		
+		while (!started) {
+			
+			try {
+				
+				thread.start();
+				
+				started = true;
+				
+			} catch (OutOfMemoryError e) {
+				
+				Helper.sleep(2000);
+			}
+		}
+	}
+	
 	public static void exit(Exception e) {
 		
 		JLog.error(e.getMessage());
