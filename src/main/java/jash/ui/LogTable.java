@@ -14,6 +14,7 @@ import javax.swing.border.LineBorder;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
 
+import jash.Helper;
 import jash.entity.GenerationTableData;
 import jash.logging.IJLog;
 
@@ -42,6 +43,18 @@ public class LogTable extends JTable{
 		
 		MainUI.addJComp(parent, scroller, "generationTableScroller", BorderLayout.CENTER);
 		MainUI.registerJComp(this, "generationTable");
+		
+		Thread updater = new Thread() {
+			
+			public void run() {
+				while (true) {
+					fireTableDataChanged();
+					Helper.sleep(3000);
+				}
+			}
+		};
+		
+		updater.start();
 
 		// addSampleRecords();
 	}
@@ -73,17 +86,14 @@ public class LogTable extends JTable{
 	
 	public void addRecord(GenerationTableData dta) {
 		model.addRecord(dta);
-		fireTableDataChanged();
 	}
 	
 	public void incrementRevisedVariant(long prodId) {
 		model.incrementAddedVariant(prodId);
-		fireTableDataChanged();
 	}
 	
 	public void updateProductId(String label, long prodId) {
 		model.setProductId(label, prodId);
-		fireTableDataChanged();
 	}
 	
 	public void addSampleRecords() {
