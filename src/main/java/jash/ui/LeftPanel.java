@@ -20,7 +20,7 @@ public class LeftPanel extends JPanel{
 		int row = 0;
 		
 		// new InventoryDownloadButton(this, 0, row++);
-		
+		                               
 		GBCHelper.addSpacer(this, 0, row++);
 		new GenerateButton(this, 0, row++);
 	}
