@@ -4,18 +4,18 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import jash.JashException;
 import jash.api.RequestListener;
 import jash.api.Response;
+import jash.helpers.JashException;
 
-public class UpdateVariantImage extends Thread implements ProcessListener{
+public class UpdateVariantImage implements ProcessListener, Runnable{
 
 	private List<ProcessListener> listeners = new ArrayList<>();
 	
 	private int variantId;
 	private int imageId;
 	
-	public UpdateVariantImage(int vId, int iId) {
+	public void _UpdateVariantImage(int vId, int iId) {
 		
 		variantId = vId;
 		imageId = iId;

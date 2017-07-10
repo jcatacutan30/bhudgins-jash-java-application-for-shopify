@@ -7,18 +7,20 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 
-import jash.Helper;
-import jash.JashException;
 import jash.api.AdminProducts;
 import jash.api.ApiAction;
 import jash.api.RequestListener;
 import jash.api.Response;
 import jash.api.entity.SProduct;
+import jash.helpers.Helper;
+import jash.helpers.JashException;
+import jash.helpers.JashThreading;
 import jash.logging.JLog;
 import jash.model.Database;
 
-public class Download extends Thread implements RequestListener{
+public class Download implements RequestListener, Callable<Object>{
 
 	private int page = 1328;
 	private int limit = 50;
@@ -35,9 +37,10 @@ public class Download extends Thread implements RequestListener{
 	}
 	
 	
-	public void run () {
+	public Object call() {
 		
 		request();
+		return null;
 	}
 	
 	private void request() {
@@ -48,7 +51,7 @@ public class Download extends Thread implements RequestListener{
 		
 		AdminProducts req = new AdminProducts(ApiAction.PRODUCTS_GETALL, params);
 		req.addListener(this);
-		req.start();
+		JashThreading.service.submit(req);
 	}
 
 	@Override
@@ -94,7 +97,7 @@ public class Download extends Thread implements RequestListener{
 			
 			count = limit -1;
 			page--;
-			Helper.sleep(2000);
+			Helper.secondSleep(2);
 			
 		}
 		
@@ -112,14 +115,19 @@ public class Download extends Thread implements RequestListener{
 			}
 		}
 	}
+	
+	@Override
+	public void statusUpdate(Object obj, String status) {
+		
+	}
 
 	@Override
-	public void error(JashException exc) {
+	public void error(JashException exc, Object parameter) {
 		
 		exc.printStackTrace();
 		JLog.error(exc.getMessage());
 		JLog.error("Inventory products request failed. Retrying in 5 seconds.");
-		Helper.sleep(5000);
+		Helper.secondSleep(5);
 		request();
 		
 	}

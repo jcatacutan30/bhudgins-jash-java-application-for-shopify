@@ -1,4 +1,4 @@
-package jash.ui;
+package jash.ui.generation;
 
 import java.awt.BorderLayout;
 import java.util.List;
@@ -30,8 +30,8 @@ public class MainLogArea extends JTextArea implements IJLog{
 		scroller = new JScrollPane(this);
 		JLog.addListener(this);
 		
-		MainUI.addJComp(scroller, "mainLogAreaScroller", BorderLayout.CENTER);
-		MainUI.registerJComp(this, "mainLogArea");
+		GenerationUI.addJComp(scroller, "mainLogAreaScroller", BorderLayout.CENTER);
+		GenerationUI.registerJComp(this, "mainLogArea");
 	}
 
 	@Override

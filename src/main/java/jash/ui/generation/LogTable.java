@@ -1,9 +1,10 @@
-package jash.ui;
+package jash.ui.generation;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
+import java.util.concurrent.Callable;
 
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -14,11 +15,18 @@ import javax.swing.border.LineBorder;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
 
-import jash.Helper;
+import jash.api.Key;
 import jash.entity.GenerationTableData;
+import jash.helpers.Helper;
+import jash.helpers.JashThreading;
 import jash.logging.IJLog;
+import jash.logging.JLog;
+import jash.model.GenerationTableModel;
+import jash.ui.generation.controllers.StatusProgressBar;
+import jash.ui.helpers.GBCHelper;
 
-public class LogTable extends JTable{
+@SuppressWarnings("serial")
+public class LogTable extends JTable {
 	
 	private GenerationTableModel model;
 	private JScrollPane scroller;
@@ -40,20 +48,26 @@ public class LogTable extends JTable{
 		c.gridwidth = 2;
 		c.fill = GridBagConstraints.VERTICAL;
 		
-		MainUI.addJComp(parent, scroller, "generationTableScroller", BorderLayout.CENTER);
-		MainUI.registerJComp(this, "generationTable");
+		GenerationUI.addJComp(parent, scroller, "generationTableScroller", BorderLayout.CENTER);
+		GenerationUI.registerJComp(this, "generationTable");
 		
-		Thread updater = new Thread() {
+		Callable<Object> updater = new Callable<Object>() {
 			
-			public void run() {
+			public Object call() {
 				while (true) {
+					
 					fireTableDataChanged();
-					Helper.sleep(3000);
+					
+					int[] progs = model.getProgress();
+					StatusProgressBar prog = (StatusProgressBar) GenerationUI.getJComp("statusProgressBar");
+					prog.updateStatus(progs[1], progs[0]);
+					
+					Helper.secondSleep(1);
+					
 				}
 			}
 		};
-		
-		updater.start();
+		JashThreading.execService.submit(updater);
 	}
 	
 	private synchronized void fireTableDataChanged() {
@@ -81,12 +95,20 @@ public class LogTable extends JTable{
 		
 	}
 	
+	public void clear() {
+		model.clear();
+	}
+	
 	public void addRecord(GenerationTableData dta) {
 		model.addRecord(dta);
 	}
 	
 	public void incrementRevisedVariant(long prodId) {
 		model.incrementAddedVariant(prodId);
+	}
+	
+	public void updateRemarks(String label, String remarks) {
+		model.setRemarks(label, remarks);
 	}
 	
 	public void updateProductId(String label, long prodId) {

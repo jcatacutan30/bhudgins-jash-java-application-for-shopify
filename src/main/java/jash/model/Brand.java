@@ -5,7 +5,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
-import jash.Helper;
+import jash.helpers.Helper;
 
 public class Brand extends Helper{
 	
@@ -30,8 +30,8 @@ public class Brand extends Helper{
 		
 		List<Brand> brands = new ArrayList<>();
 		
-		String query = "SELECT * FROM cfxb2b_db.brands WHERE Label IS NOT NULL AND Label != '' AND IsCustom = 0";
-		Connection con = Database.connectLive();
+		String query = "SELECT * FROM cfxb2b_db.brands WHERE IsCustom = 0 ORDER BY Label";
+		Connection con = Database.connectReader();
 		rs = Database.query(con, query);
 		
 		while (rNext()) {
@@ -79,6 +79,11 @@ public class Brand extends Helper{
 	}
 	
 	public String toString() {
-		return getLabel() + " - " + getName().replace("Bravado", "BV");
+		
+		String lbl = getLabel() + " - ";
+		if (getLabel().length() == 0)
+			lbl = "";
+		
+		return lbl + getName().replace("Bravado", "BV");
 	}
 }

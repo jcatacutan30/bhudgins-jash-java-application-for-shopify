@@ -8,9 +8,11 @@ import javax.swing.UnsupportedLookAndFeelException;
 import org.apache.commons.lang3.SystemUtils;
 
 import jash.api.Throttle;
+import jash.helpers.Helper;
+import jash.helpers.JashException;
 import jash.logging.JLog;
 import jash.logging.Writer;
-import jash.ui.MainUI;
+import jash.ui.generation.GenerationUI;
 
 public class Jash extends Helper {
 	
@@ -32,7 +34,7 @@ public class Jash extends Helper {
 
 			loadProperties();
 			
-			if (!SystemUtils.IS_OS_MAC) {
+			if (SystemUtils.IS_OS_MAC) {
 				UIManager.setLookAndFeel("com.alee.laf.WebLookAndFeel");
 			}
 			
@@ -47,9 +49,7 @@ public class Jash extends Helper {
 			exit(e);
 		}
 		
-		Throttle.throttle();
-		
-		MainUI ui = new MainUI();
+		GenerationUI ui = new GenerationUI();
 		ui.setVisible(true);;
 	}
 }

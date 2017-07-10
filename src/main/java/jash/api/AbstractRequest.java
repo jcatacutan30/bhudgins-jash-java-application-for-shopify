@@ -3,36 +3,34 @@ package jash.api;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.UnsupportedEncodingException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Base64.Encoder;
+import java.util.concurrent.Callable;
 
-import org.apache.http.HttpEntity;
+import org.apache.http.ConnectionReuseStrategy;
 import org.apache.http.HttpResponse;
 import org.apache.http.client.ClientProtocolException;
 import org.apache.http.client.HttpClient;
 import org.apache.http.client.methods.HttpPost;
 import org.apache.http.client.methods.HttpPut;
 import org.apache.http.client.methods.HttpUriRequest;
-import org.apache.http.entity.ByteArrayEntity;
 import org.apache.http.entity.ContentType;
 import org.apache.http.entity.StringEntity;
 import org.apache.http.impl.client.HttpClientBuilder;
+import org.apache.http.protocol.HttpContext;
 
+import com.fasterxml.jackson.core.JsonParseException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-
-import jash.Helper;
-import jash.JashException;
+import jash.helpers.Helper;
+import jash.helpers.JashException;
 import jash.logging.JLog;
 
-public abstract class AbstractRequest extends Thread {
+public abstract class AbstractRequest implements Callable<Object>{
 	
 	protected ApiAction action;
 	
@@ -46,6 +44,8 @@ public abstract class AbstractRequest extends Thread {
 	
 	protected Response response;
 	private String requestName;
+	
+	public static HttpClientBuilder httpClientBuilder = HttpClientBuilder.create();
 	
 	public AbstractRequest(ApiAction act, Object param) {
 		
@@ -67,14 +67,32 @@ public abstract class AbstractRequest extends Thread {
 	
 	protected abstract void setResponse(Response response);
 	
-	public void run() {
+	public Object call() {
 		
 		try {
 
 			setHost();
 			setUriRequest();
 			setJsonData();
-			startRequest();
+			
+			while (true) {
+				
+				startRequest();
+				
+				JsonNode root = response.getJsonNode();
+				JsonNode errorNode = root.path("errors");
+				if (!errorNode.isMissingNode()) {
+					
+					for (RequestListener listener : listeners)
+						listener.statusUpdate(parameter, errorNode.asText() + ". Retrying...");
+					
+					Helper.secondSleep(2);
+					continue;
+				}
+				
+				break;
+			}
+			
 			setResponse(response);
 			
 			for (RequestListener listener : listeners)
@@ -84,30 +102,36 @@ public abstract class AbstractRequest extends Thread {
 			
 			e.printStackTrace();
 			
-			for (RequestListener l : listeners)
-				l.error(new JashException("Error processing response", e));
+			for (RequestListener l : listeners) {
+				l.statusUpdate(parameter, "Error processing response");
+				l.error(new JashException("Error processing response", e), parameter);
+			}
 			
 		}
 		catch (IOException | JashException e) {
 			
 			e.printStackTrace();
 		
-			for (RequestListener l : listeners)
-				l.error(new JashException("Request Error: " + e.getMessage(), e));
+			for (RequestListener l : listeners) {
+				l.statusUpdate(parameter, "Error processing response");
+				l.error(new JashException("Request Error: " + e.getMessage(), e), parameter);
+			}
 		}
+		
+		return null;
 	}
 	
 	private String getAuthorization() {
+
+		Key key = Throttle.getKey();
 		
-		String auth = Helper.P("apiKey") + ":" + Helper.P("password");
+		String auth = key.getKey() + ":" + key.getPassword();
 		Encoder encoder = Base64.getEncoder();
 		return "Basic " + new String(encoder.encode(auth.getBytes()));
 	}
 	
-	private void startRequest() throws ClientProtocolException, JsonProcessingException, IOException {
+	protected void startRequest() throws ClientProtocolException, JsonProcessingException, IOException {
 		
-		Throttle.throttle();
-
 		uriRequest.setHeader("Authorization", getAuthorization());
 		
 		if (uriRequest instanceof HttpPost || uriRequest instanceof HttpPut) {
@@ -121,8 +145,26 @@ public abstract class AbstractRequest extends Thread {
 				((HttpPut) uriRequest).setEntity(entity);
 		}
 
-		HttpClient httpClient = HttpClientBuilder.create().build();
-		HttpResponse httpResponse = httpClient.execute(uriRequest);
+		
+		HttpClient httpClient = httpClientBuilder.build();
+		
+		
+		HttpResponse httpResponse = null;
+		Boolean requestOk = false;
+		
+		while (!requestOk) {
+			
+			try {
+				
+				httpResponse = httpClient.execute(uriRequest);
+				requestOk = true;
+				
+			} catch (Exception e) {
+				
+				JLog.info("Request error. retrying...");
+				Helper.secondSleep(3);
+			}
+		}
 		
 		
 		BufferedReader rd = new BufferedReader(
@@ -135,11 +177,25 @@ public abstract class AbstractRequest extends Thread {
 			result.append(line);
 				
 		String responseString = result.toString();
-		response = new Response(action, responseString);
+		
+		try {
+			
+			response = new Response(action, responseString);
+			
+		} catch (JashException e) {
+			
+			if (e.getMessage().equals("Server: Something went wrong")) {
+				
+				Helper.millisecondSleep(500);
+				startRequest();
+				return;
+			}
+		}
 		
 		response.data.put("requestName", requestName);
 		response.data.put("apiAction", action);
 		response.data.put("parameter", parameter);
+		response.data.put("errors", new ArrayList<String>());
 	}
 	
 	public String getRequestName() {

@@ -1,27 +1,24 @@
 package jash.api;
 
-import java.io.UnsupportedEncodingException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
-import org.apache.http.HttpEntity;
+import org.apache.http.client.methods.HttpDelete;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.methods.HttpPost;
-import org.apache.http.entity.ByteArrayEntity;
-
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-
-import jash.Helper;
-import jash.JashException;
 import jash.api.entity.SProduct;
-import jash.api.entity.SProductVariant;
-import jash.logging.JLog;
+import jash.api.entity.SVariant;
+import jash.helpers.Helper;
+import jash.helpers.JashException;
+import jash.entity.ShopifyProduct;
+import jash.entity.ShopifyVariant;
 
 public class AdminProducts extends AbstractRequest{
 
@@ -59,6 +56,10 @@ public class AdminProducts extends AbstractRequest{
 			if (param.containsKey("publishStatus"))
 				q = q + "&published_status=" + param.get("publishedStatus");
 		}
+		else if (action == ApiAction.PRODUCT_DELETE) {
+			
+			host = host + Helper.SH + (Long) parameter;
+		}
 			
 		host = host + ".json" + q;
 	}
@@ -70,37 +71,36 @@ public class AdminProducts extends AbstractRequest{
 			ObjectMapper mapper = new ObjectMapper();
 			jsonData = mapper.createObjectNode();
 			
-			SProduct sProd = (SProduct) parameter;
+			ShopifyProduct shopProd = (ShopifyProduct) parameter;
 			
 			ObjectNode product = jsonData.putObject("product");
-			product.put("title", sProd.getTitle());
-			product.put("body_html", sProd.getBodyHtml());
-			product.put("vendor", sProd.getVendor());
-			product.put("product_type", sProd.getProductType());
-			
+			product.put("title", shopProd.getTitle());
+			product.put("body_html", shopProd.getBodyHtml());
+			product.put("vendor", shopProd.getVendor());
+			product.put("product_type", shopProd.getProductType());
+						
 			List<String> variantImages = new ArrayList<>();
 			
-			if (sProd.getVariants().size() > 0) {
-				
-				ArrayNode variants = product.putArray("variants");				
-				for (SProductVariant sVar : sProd.getVariants()) {
+			if (shopProd.getVariants().size() > 0) {
+				ArrayNode variants = product.putArray("variants");
+				for (ShopifyVariant shopVar : shopProd.getVariants()) {
 					
 					ObjectNode variant = variants.addObject();
-					variant.put("option1", sVar.getName());
-					variant.put("price", Double.toString(sVar.getPrice()));
-					variant.put("sku", sVar.getSku());
-					
-					variantImages.add(sVar.getImageUrl());
+					variant.put("option1", shopVar.getName());
+					variant.put("price", Double.toString(shopVar.getPrice()));
+					variant.put("sku", shopVar.getLabel());
+
+					variantImages.add(shopVar.getImageUrl());
 				}
 			}
 			
-			if (sProd.getImages().size() > 0 || variantImages.size() > 0) {
+			if (shopProd.getImages().size() > 0 || variantImages.size() > 0) {
 
 				ArrayNode images = product.putArray("images");	
 				
-				if (sProd.getImages().size() > 0) {
+				if (shopProd.getImages().size() > 0) {
 							
-					for (String url : sProd.getImages()) {
+					for (String url : shopProd.getImages()) {
 						
 						ObjectNode image = images.addObject();
 						image.put("src", url);
@@ -128,47 +128,50 @@ public class AdminProducts extends AbstractRequest{
 		else if (action == ApiAction.PRODUCTS_CREATE) {
 			uriRequest = new HttpPost(host);
 		}
+		else if (action == ApiAction.PRODUCT_DELETE) {
+			uriRequest = new HttpDelete(host);
+		}
 		else {
 			
 			throw new JashException("HttpUriRequest is not set");
 		}
 	}
 
+	@SuppressWarnings("unchecked")
 	@Override
 	protected void setResponse(Response response) {
 		
 		Map<String, Object> data = new HashMap<>();
 		JsonNode root = response.getJsonNode();
 		
-		
 		if (action == ApiAction.PRODUCTS_CREATE) {
-			
+
+			ShopifyProduct shopProd = (ShopifyProduct) response.data.get("parameter");
 			JsonNode product = root.path("product");
+
+			int variantsCount = shopProd.getVariants().size();
+			Iterator<JsonNode> iElems = product.path("images").elements();
 			
-			JsonNode variants = product.path("variants");
-			Iterator<JsonNode> vElems = variants.elements();
+			Map<Integer, Long> images = new HashMap<>();
+			while (iElems.hasNext()) {
+				JsonNode image = iElems.next();
+				images.put(images.size(), image.path("id").asLong());
+			}
 			
-			List<Long> pVars = new ArrayList<>();
-			while (vElems.hasNext()) {
+			if ((shopProd.getImages().size() + shopProd.getVariants().size()) != images.size())
+				((List<String>) response.data.get("errors")).add("Incomplete images");
+			
+			Iterator<JsonNode> vElems = product.path("variants").elements();
+			for (int imagesCtr = images.size() - variantsCount; vElems.hasNext(); imagesCtr++) {
 				
 				JsonNode variant = vElems.next();
-				pVars.add(variant.path("id").asLong());
+				shopProd.setVariantImageId(variant.path("sku").asText(), variant.path("id").asLong(), images.get(imagesCtr));
 			}
 			
-			JsonNode images = product.path("images");
-			Iterator<JsonNode> iElems = images.elements();
-					
-			Map<Integer, Long> pImgs = new HashMap<>();
-			while (iElems.hasNext()) {
-				
-				JsonNode image = iElems.next();
-				pImgs.put(image.path("position").asInt(), image.path("id").asLong());
-			}
+			shopProd.setProductId(product.path("id").asLong());
+			shopProd.setHandle(product.path("handle").asText());
 			
-			data.put("productId", product.path("id").asLong());
-			data.put("handle", product.path("handle").asText());
-			data.put("variants", pVars);
-			data.put("images", pImgs);
+			data.put("parameter", shopProd);
 		}
 		else if (action == ApiAction.PRODUCTS_GETALL) {
 			
@@ -180,14 +183,14 @@ public class AdminProducts extends AbstractRequest{
 				
 				JsonNode prod = elements.next();
 				
-				List<SProductVariant> variants = new ArrayList<>();
+				List<SVariant> variants = new ArrayList<>();
 				ArrayNode var = (ArrayNode) prod.path("variants");
 				Iterator<JsonNode> vElements = var.elements();
 				while (vElements.hasNext()) {
 					
 					JsonNode vNode = elements.next();
 					
-					variants.add(new SProductVariant(
+					variants.add(new SVariant(
 							vNode.path("title").asText(),
 							vNode.path("price").asDouble(),
 							vNode.path("sku").asText(),

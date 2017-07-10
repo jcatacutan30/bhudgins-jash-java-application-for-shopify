@@ -19,7 +19,7 @@ public class JLog {
 		level = lvl;
 	}
 	
-	public static void addListener(IJLog e) {
+	public synchronized static void addListener(IJLog e) {
 		listeners.add(e);
 	}
 	
@@ -27,7 +27,7 @@ public class JLog {
 		listeners.remove(e);
 	}
 	
-	private static void sendLog(String log) {
+	private synchronized static void sendLog(String log) {
 		for (IJLog l : listeners)
 			l.receiveLog(log);
 	}
@@ -41,28 +41,28 @@ public class JLog {
 		
 	}
 	
-	public static void info(String msg) {
+	public synchronized static void info(String msg) {
 		if (level >= 1) {
 			log("INFO: " + msg);
 			sendLog(msg);
 		}
 	}
 	
-	public static void debug(String msg) {
+	public synchronized static void debug(String msg) {
 		if (level >= 2) {
 			log("DEBUG: " + msg);
 			sendLog(msg);
 		}
 	}
 	
-	public static void error(String msg) {
+	public synchronized static void error(String msg) {
 		if (level >= 0) {
 			log("ERROR: " + msg);
 			sendLog(msg);
 		}
 	}
 	
-	public static void fine(String msg) {
+	public synchronized static void fine(String msg) {
 		if (level == 4) {
 			log("FINE: " + msg);
 			sendLog(msg);

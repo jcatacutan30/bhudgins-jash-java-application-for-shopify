@@ -1,9 +1,11 @@
-package jash;
+package jash.helpers;
 
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Properties;
+import java.util.concurrent.TimeUnit;
 
 import jash.logging.JLog;
 
@@ -31,6 +33,23 @@ public class Helper {
 		return prop.getProperty(propName);
 	}
 	
+	public static void updateP(String key, String value) {
+		
+		prop.setProperty(key, value);
+
+		Thread currentThread = Thread.currentThread();
+		ClassLoader contextClassLoader = currentThread.getContextClassLoader();
+		
+		try {
+			
+			prop.store(new FileOutputStream("config.properties"), null);
+			
+		} catch (IOException e) {
+
+			JLog.error("Unable to save config file");
+		}
+	}
+	
 	protected static String rStr(String name) throws SQLException {
 		return rs.getString(name);
 	}
@@ -47,42 +66,29 @@ public class Helper {
 		return rs.next();
 	}
 	
-	public static void startThread(Thread thread) {
-		
-		boolean started = false;
-		
-		while (!started) {
-			
-			try {
-				
-				thread.start();
-				
-				started = true;
-				
-			} catch (OutOfMemoryError e) {
-				
-				Helper.sleep(2000);
-			}
-		}
-	}
-	
 	public static void exit(Exception e) {
 		
 		JLog.error(e.getMessage());
 		JLog.info("Exiting application in 30 seconds");
 		
 		e.printStackTrace();
-		sleep(30000);
+		secondSleep(30);
 		
 		System.exit(1);
 	}
 	
-	public static void sleep(long ms) {
-		
+	public static void millisecondSleep(long s) {
+
 		try {
-			Thread.sleep(ms);
+			//TimeUnit.MILLISECONDS.sleep(s);
+			Thread.sleep(s);
 		} catch (InterruptedException e) {
-			System.out.println("Thread sleep error");
+			System.out.println("Helpder#sleep error");
 		}
+	}
+	
+	public static void secondSleep(long s) {
+	
+		millisecondSleep((s * 1000));
 	}
 }

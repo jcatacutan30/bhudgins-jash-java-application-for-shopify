@@ -1,4 +1,4 @@
-package jash.ui;
+package jash.ui.helpers;
 
 import java.awt.Color;
 import java.awt.GridBagConstraints;

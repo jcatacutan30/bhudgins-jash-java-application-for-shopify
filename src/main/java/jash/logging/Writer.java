@@ -5,7 +5,7 @@ import java.io.PrintWriter;
 import java.io.UnsupportedEncodingException;
 import java.util.List;
 
-import jash.JashException;
+import jash.helpers.JashException;
 
 public class Writer implements IJLog{
 	

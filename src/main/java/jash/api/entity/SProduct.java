@@ -11,10 +11,10 @@ public class SProduct {
 	private String bodyHtml;
 	private String vendor;
 	private String productType;
-	private List<SProductVariant> variants;
+	private List<SVariant> variants;
 	private List<String> images;
 	
-	public SProduct(long i, String t, String b, String v, String p, List<SProductVariant> va, List<String> imgs) {
+	public SProduct(long i, String t, String b, String v, String p, List<SVariant> va, List<String> imgs) {
 		
 		id = i;
 		title = t;
@@ -45,7 +45,7 @@ public class SProduct {
 		return productType;
 	}
 	
-	public List<SProductVariant> getVariants() {
+	public List<SVariant> getVariants() {
 		return variants;
 	}
 	
@@ -55,7 +55,8 @@ public class SProduct {
 
 	@Override
 	public String toString() {
-		return "SProduct [id=" + id + ", title=" + title + ", bodyHtml=" + bodyHtml + ", vendor=" + vendor
-				+ ", productType=" + productType + ", variants=" + variants + "]";
+		return "SProduct [id=" + id + ", title=" + title + ", bodyHtml=" + bodyHtml
+				+ ", vendor=" + vendor + ", productType=" + productType + ", variants=" + variants + ", images="
+				+ images + "]";
 	}
 }

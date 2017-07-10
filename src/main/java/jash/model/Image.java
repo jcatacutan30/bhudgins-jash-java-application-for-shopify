@@ -9,8 +9,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import jash.Helper;
-import jash.JashException;
+import jash.helpers.Helper;
+import jash.helpers.JashException;
 
 public class Image extends Helper{
 

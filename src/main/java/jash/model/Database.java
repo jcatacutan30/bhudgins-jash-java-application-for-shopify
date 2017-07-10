@@ -1,7 +1,6 @@
 package jash.model;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.ResultSet;
@@ -20,8 +19,9 @@ public class Database {
 	static {
 		
 		localDataSource.setUrl("jdbc:mysql://localhost:3306/cfxb2b_db?useSSL=false");
-		liveDataSource.setUrl("jdbc:mysql://192.168.20.58/cfxb2b_db?useSSL=false");
-		readerDataSource.setUrl("jdbc:mysql://192.168.20.168/cfxb2b_db?useSSL=false");
+		liveDataSource.setUrl("jdbc:mysql://192.168.20.59/cfxb2b_db?useSSL=false");
+		readerDataSource.setUrl("jdbc:mysql://192.168.20.155/cfxb2b_db?useSSL=false");
+		readerDataSource.setUrl("jdbc:mysql://localhost/cfxb2b_db?useSSL=false");
 		amazonDataSource.setUrl("jdbc:mysql://192.168.20.182/amazon?useSSL=false");
 		
 		localDataSource.setUsername("root");
@@ -33,6 +33,9 @@ public class Database {
 		readerDataSource.setUsername("elcell");
 		readerDataSource.setPassword("elcell123$%^"); 
 		
+		readerDataSource.setUsername("root");
+		readerDataSource.setPassword("P@ssw0rd28"); 
+		
 		amazonDataSource.setUsername("elcell");
 		amazonDataSource.setPassword("elcell123$%^"); 
 	}
@@ -42,7 +45,7 @@ public class Database {
 		return localDataSource.getConnection();
 	}
 	
-	public static Connection connectLive() throws SQLException {
+	public static Connection __connectLive() throws SQLException {
 		
 		return liveDataSource.getConnection();
 	}

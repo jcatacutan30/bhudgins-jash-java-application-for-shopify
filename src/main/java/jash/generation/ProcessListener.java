@@ -2,7 +2,7 @@ package jash.generation;
 
 import java.util.Map;
 
-import jash.JashException;
+import jash.helpers.JashException;
 
 public interface ProcessListener {
 	

@@ -1,4 +1,4 @@
-package jash;
+package jash.helpers;
 
 public class JashException extends Exception {
 	

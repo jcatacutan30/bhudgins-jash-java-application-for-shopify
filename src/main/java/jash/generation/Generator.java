@@ -4,28 +4,29 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 
-import jash.Helper;
-import jash.JashException;
-import jash.api.entity.SProduct;
-import jash.api.entity.SProductVariant;
+import jash.api.Throttle;
 import jash.entity.GenerationTableData;
-import jash.entity.Product;
+import jash.entity.ShopifyProduct;
+import jash.entity.ShopifyVariant;
+import jash.helpers.Helper;
+import jash.helpers.JashException;
+import jash.helpers.JashThreading;
 import jash.logging.JLog;
 import jash.model.Database;
-import jash.ui.LogTable;
-import jash.ui.MainUI;
+import jash.model.Product;
+import jash.ui.generation.LogTable;
+import jash.ui.generation.GenerationUI;
 
-public class Generator extends Thread implements ProcessListener{
+public class Generator implements ProcessListener, Callable<Object>{
 	
 	private int productId;
 	private int lineupId;
 	
 	private List<ProcessListener> listeners = new ArrayList<>();
-	private Map<String, Object> result = new HashMap<>();
 	
 	private int productBuildersCount = 0;
 	private Object builderCountLock = new Object();
@@ -41,43 +42,65 @@ public class Generator extends Thread implements ProcessListener{
 		listeners.add(l);
 	}
 	
-	public void run() {
+	public Object call() {
 	
 		try {
 			
+			Throttle.getKey();
 			process();
 			
 		} catch (SQLException e) {
 			
-			JLog.error("Query error");
-			JLog.error(e.getMessage());
-			
 			for (ProcessListener l : listeners)
-				l.processError(new JashException("Generation error", e));
+				l.processError(new JashException("Generation query error: " + e.getMessage(), e));
 		}
+		
+		return null;
 	}
 	
 	private void process() throws SQLException {
 		
-		JLog.info("Generating productId=" + productId + ", lineupId=" + lineupId);
+		JLog.info("Generating productId=" + productId + ", lineupId=" + lineupId + ". Please wait.");
 		
 		String query = Helper.P("itemsQuery")
 				.replace("___PRODUCT_ID___", Integer.toString(productId))
 				.replace("___LINEUP_ID___", Integer.toString(lineupId));
 		
-		Connection con = Database.connectLive();
+		Connection con = Database.connectReader();
 		ResultSet rs = Database.query(con, query);
 		
-		List<SProductVariant> variants = new ArrayList<>();
+		if (!rs.next()) {
+			
+			Database.close(con, rs);
+			JLog.info("No Result");
+
+			for (ProcessListener l : listeners)
+				l.processError(new JashException("Nothing to generate. No query result"));
+			
+			return;
+			
+		} else {
+			
+			rs.beforeFirst();
+		}
+		
+		JashThreading.execService.submit(new ProductsBuilder());
+		
+		List<ShopifyVariant> variants = new ArrayList<>();
 		List<String> images = new ArrayList<>();
 		String variantLabel = "";
 		String description = "";
 		
+		List<Product> products = Product.getAll();
+		
 		int ctr = 0;
+		boolean isLast = false;
 		
 		while(rs.next()) {
 			
-			if ((!variantLabel.equals(rs.getString("VariantLabel"))) && ctr > 0) {
+			if (((!variantLabel.equals(rs.getString("VariantLabel"))) && ctr > 0) || isLast) {
+				
+				rs.previous();
 				
 				//****************** Create and send current product
 
@@ -93,53 +116,66 @@ public class Generator extends Thread implements ProcessListener{
 							+ "-" + rs.getString("ColorCode") + "-" + rs.getString("StaticUnitLabel") + "-2-EN.jpg");
 				}
 				
-				// Feature images
-				int fps = Product.getAll().get(rs.getString("ProductCode")).getFeatureImagesCount();
+				
+				/*
+				 * Feature images
+				 * 
+				 */
+				int fps = 0;
+				for (Product prod : products) {
+					if (prod.getCode().equals(rs.getString("ProductCode"))) {
+						fps = prod.getFeatureImagesCount();
+						break;
+					}
+				}
+
+				String brandFeatures = "headcase";
+				if (rs.getInt("BrandFPID") != 2)
+					brandFeatures = rs.getString("BrandLabel").toLowerCase();
+				
 				for (int fpCtr = 1; fpCtr <= fps; fpCtr++) {
 					
-					images.add(Helper.P("atgImgPrefix") + "staticimages/features/headcase/"
+					images.add(Helper.P("atgImgPrefix") + "staticimages/features/" + brandFeatures + "/"
 							+ rs.getString("ProductCode") + "-" + rs.getString("ColorCode") + "-"
 							+ rs.getString("StaticUnitLabel") + "-" + fpCtr + "-EN.jpg");
 				}
 				
-				// Packaging image
-				String brandPackaging = "headcase";
-				if (rs.getInt("BrandFPID") != 2)
-					brandPackaging = rs.getString("BrandLabel").toLowerCase();
+				// Packaging
+				images.add(Helper.P("atgImgPrefix") + "staticimages/features/" + brandFeatures + "/HC-CR-IPH6-5-EN.jpg");
 				
-				String packagingUnit = "IPH6";
-				if (rs.getString("ProductCode").equals("11"))
-					packagingUnit = "IPH5";
-				else if (rs.getString("ProductCode").equals("12") || rs.getString("ProductCode").equals("14"))
-					packagingUnit = "NOTE5";
 				
-				images.add(Helper.P("atgImgPrefix") + "staticimages/features/" + brandPackaging + "/" + rs.getString("ProductCode")
-						+ "-" + rs.getString("ColorCode") + "-" + packagingUnit + "-5-EN.jpg");
-				
-
-				SProduct prod = new SProduct(
-						0, rs.getString("VariantTitle").toUpperCase(), description, "Ecell Global",
-						rs.getString("Keyword").replace(" FOR", "").replaceAll(" for", "").toUpperCase(),
-						new ArrayList<>(variants), new ArrayList<>(images)
-					);
-				
+				/*
+				 * Generation
+				 * 
+				 */
 				GenerationTableData dta = new GenerationTableData(variantLabel, variants.size());
-				((LogTable) MainUI.getJComp("generationTable")).addRecord(dta);
+				((LogTable) GenerationUI.getJComp("generationTable")).addRecord(dta);
 				
+				ShopifyProduct prodUp = new ShopifyProduct(
+					variantLabel,
+					rs.getString("VariantTitle").toUpperCase(),
+					description,
+					"Ecell Global",
+					rs.getString("Keyword").replace(" FOR", "").replaceAll(" for", "").toUpperCase(),
+					new ArrayList<>(variants),
+					new ArrayList<>(images)
+				);
 				
-				ProductBuilder builder = new ProductBuilder(prod, variantLabel);
+				ProductsBuilder.addToQueue(prodUp);
 
-				synchronized(builderCountLock) {
-					productBuildersCount++;
+				/*
+				if (true) {
+					Database.close(con, rs);
+					return;
 				}
+				//*/
 				
-				builder.addListener(this);
-				Helper.startThread(builder);				
-				Helper.sleep(2000);
-				
+				if (isLast)
+					break;
 				
 				//****************** Clear caches / product
 				
+				rs.next();
 				variants = new ArrayList<>();
 				images = new ArrayList<>();
 				description = "";
@@ -155,7 +191,13 @@ public class Generator extends Thread implements ProcessListener{
 					+ rs.getString("ColorCode") + "-" + rs.getString("UnitLabel") + "-1.jpg";
 			
 			// add variant
-			variants.add(new SProductVariant(rs.getString("DesignTitle"), rs.getDouble("Price"), rs.getString("CustomLabel"), designImg));
+			// variants.add(new SVariant(rs.getString("DesignTitle"), rs.getDouble("Price"), rs.getString("CustomLabel"), designImg));
+			variants.add(new ShopifyVariant(rs.getString("DesignTitle"), rs.getDouble("Price"), rs.getString("CustomLabel"), designImg));
+			
+			if (rs.isLast()) {
+				rs.previous();
+				isLast = true;
+			}
 			
 			ctr++;
 		}

@@ -1,6 +1,6 @@
 package jash.api.entity;
 
-public class SProductVariant {
+public class SVariant {
 
 	private String name;
 	private double price;
@@ -8,7 +8,7 @@ public class SProductVariant {
 	private String imageUrl;
 	private long imageId;
 	
-	public SProductVariant(String nme, double prc, String label, String url) {
+	public SVariant(String nme, double prc, String label, String url) {
 		
 		name = nme;
 		price = prc;

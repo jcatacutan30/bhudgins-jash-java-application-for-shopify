@@ -1,10 +1,11 @@
-package jash.ui;
+package jash.model;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.swing.table.AbstractTableModel;
 
@@ -12,7 +13,7 @@ import jash.entity.GenerationTableData;
 
 public class GenerationTableModel extends AbstractTableModel{
 	
-	private Map<String, GenerationTableData> data = new HashMap<>();
+	private Map<String, GenerationTableData> data = new ConcurrentHashMap<>();
 	private static final Object dataLock = new Object();
 	
 	public synchronized void addRecord(GenerationTableData dta) {
@@ -39,6 +40,37 @@ public class GenerationTableModel extends AbstractTableModel{
 		
 		synchronized(dataLock) {
 			data.get(label).setProductId(prodId);
+		}
+	}
+	
+	public synchronized void clear() {
+		synchronized(dataLock) {
+			data.clear();
+		}
+	}
+	
+	public synchronized int[] getProgress() {
+		
+		int[] progs = new int[2];
+
+		synchronized(dataLock) {
+			
+			progs[0] = 0;
+			progs[1] = 0;
+			
+			for (GenerationTableData d : data.values()) {
+				progs[0] += d.getTotalVariants();
+				progs[1] += d.getRevisedVariants();
+			}
+		}
+		
+		return progs;
+	}
+	
+	public void setRemarks(String label, String remarks) {
+
+		synchronized(dataLock) {
+			data.get(label).setRemark(remarks);;
 		}
 	}
 	
