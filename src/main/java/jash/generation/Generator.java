@@ -4,32 +4,32 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 
-import jash.api.Throttle;
-import jash.entity.GenerationTableData;
+import javax.swing.JOptionPane;
+
 import jash.entity.ShopifyProduct;
 import jash.entity.ShopifyVariant;
 import jash.helpers.Helper;
 import jash.helpers.JashException;
-import jash.helpers.JashThreading;
-import jash.logging.JLog;
+import hudgins.bobby.logging.JLog;
 import jash.model.Database;
 import jash.model.Product;
-import jash.ui.generation.LogTable;
-import jash.ui.generation.GenerationUI;
+import jash.ui.MainUI;
+import jash.ui.tables.ListingLogTableData;
+import jash.ui.tables.ListingLogTable;
 
-public class Generator implements ProcessListener, Callable<Object>{
+public class Generator implements Callable<Object>{
 	
 	private int productId;
 	private int lineupId;
 	
 	private List<ProcessListener> listeners = new ArrayList<>();
-	
-	private int productBuildersCount = 0;
-	private Object builderCountLock = new Object();
 
 	public Generator(int product, int lineup) {
 		
@@ -46,8 +46,16 @@ public class Generator implements ProcessListener, Callable<Object>{
 	
 		try {
 			
-			Throttle.getKey();
-			process();
+			processItems();
+			
+			while (!ProgressMonitor.isDone()) {
+				
+				((ListingLogTable) MainUI.getJComp("listingLogTable")).fireTableChanged();
+				Helper.secondSleep(2);
+			}
+			
+			for (ProcessListener l : listeners)
+				l.processDone(new HashMap<>());
 			
 		} catch (SQLException e) {
 			
@@ -58,9 +66,42 @@ public class Generator implements ProcessListener, Callable<Object>{
 		return null;
 	}
 	
-	private void process() throws SQLException {
+	private void processItems() throws SQLException {
+
+		JLog.info("Generation started");
+		ListingLogTable logTable = (ListingLogTable) MainUI.getJComp("listingLogTable");
 		
-		JLog.info("Generating productId=" + productId + ", lineupId=" + lineupId + ". Please wait.");
+		Collection<ShopifyProduct> shopProds = Collections.emptyList();
+		try {
+			
+			shopProds = fetchItems();
+			
+		} catch (JashException e) {
+			
+			errorPrompt(e.getMessage());
+			return;
+		}
+			
+		
+		for (ShopifyProduct shopProd : shopProds ) {
+
+			ListingLogTableData dta = new ListingLogTableData(shopProd.getVariantLabel(), shopProd.getVariants().size());
+			logTable.addRecord(dta);
+			ProductsBuilder.addToQueue(shopProd);
+		}
+		
+		JLog.info("Please wait.");
+	}
+	
+	private void errorPrompt(String err) {
+		
+		JOptionPane.showMessageDialog(MainUI.frame, err, "Error", JOptionPane.ERROR_MESSAGE);
+	}
+	
+	private Collection<ShopifyProduct> fetchItems() throws SQLException, JashException {
+
+		JLog.info("Fetching data. Please wait.");
+		Map<String, ShopifyProduct> shopProds = new HashMap<>();
 		
 		String query = Helper.P("itemsQuery")
 				.replace("___PRODUCT_ID___", Integer.toString(productId))
@@ -75,45 +116,78 @@ public class Generator implements ProcessListener, Callable<Object>{
 			JLog.info("No Result");
 
 			for (ProcessListener l : listeners)
-				l.processError(new JashException("Nothing to generate. No query result"));
+				l.processError(new JashException("Nothing to generate. No result"));
 			
-			return;
+			return shopProds.values();
 			
 		} else {
 			
 			rs.beforeFirst();
 		}
 		
-		JashThreading.execService.submit(new ProductsBuilder());
-		
-		List<ShopifyVariant> variants = new ArrayList<>();
-		List<String> images = new ArrayList<>();
-		String variantLabel = "";
-		String description = "";
-		
-		List<Product> products = Product.getAll();
-		
-		int ctr = 0;
-		boolean isLast = false;
-		
 		while(rs.next()) {
 			
-			if (((!variantLabel.equals(rs.getString("VariantLabel"))) && ctr > 0) || isLast) {
+			String variantLabel = rs.getString("VariantLabel");
+			
+			if (!shopProds.containsKey(variantLabel)) {
+				/*
+				 * Create Shopify product object
+				 * 
+				 */
+				String description = rs.getString("Description").replace("%0d%0a", "")
+					.replace("%0d", "").replace("%0a", "")
+					.replace("<span class=\"emphasize\">", "<b>").replace("</span>", "</b>");
 				
-				rs.previous();
-				
-				//****************** Create and send current product
+				String productType = rs.getString("Keyword").replace(" FOR", "").replaceAll(" for", "").toUpperCase();
 
-				// Main lineup image
-				images.add(Helper.P("atgImgPrefix") + rs.getString("LineupLabel") + "/"
-						+ rs.getString("ProductCode") + "-" + rs.getString("ColorCode")
-						+ "-" + rs.getString("MainUnitLabel") + "-2.jpg");
+				String variantTitle = "";
+				try {
+					
+					variantTitle = rs.getString("VariantTitle").toUpperCase();
+					
+				} catch (Exception e) {
+					
+					String errorMsg = "Incomplete titles for " + variantLabel + "\nBrand = " + rs.getString("BrandTitle") +"\nLineup = " + rs.getString("LineupTitle")
+					+ "\nDesign = " + rs.getString("DesignTitle") + "\nUnit = " + rs.getString("UnitTitle");
+					
+					throw new JashException(errorMsg);
+				}
 				
-				// Strawberry image
+				int sId = 1;
+				
+				/*
+				try {
+					sId = rs.getInt("StoreID");
+				} catch (Exception e) {
+					sId = 1;
+				}
+				*/
+
+				ShopifyProduct shopProd = new ShopifyProduct(variantLabel, variantTitle, description, productType, sId);
+				ProgressMonitor.incrementTotal(5);
+				
+				/*
+				 * Set Shopify product object images
+				 * 
+				 */
+				
+				/*
+				 * Main image
+				 * 
+				 */
+				String mainLineupImg = Helper.P("atgImgPrefix") + rs.getString("LineupLabel") + "/"
+						+ rs.getString("ProductCode") + "-" + rs.getString("ColorCode") + "-" + rs.getString("MainUnitLabel") + "-2.jpg";
+				shopProd.addImage(mainLineupImg + "?_=" + System.currentTimeMillis());
+				
+				
+				/*
+				 *  Strawberry image
+				 *  
+				 */
 				if (rs.getBoolean("HasStrawberryImage")) {
-					images.add(Helper.P("atgImgPrefix") + rs.getString("LineupLabel") + "/"
-							+ rs.getString("DesignLabel") + "/" + rs.getString("ProductCode")
-							+ "-" + rs.getString("ColorCode") + "-" + rs.getString("StaticUnitLabel") + "-2-EN.jpg");
+					String strawberryImg = Helper.P("atgImgPrefix") + rs.getString("LineupLabel") + "/" + rs.getString("DesignLabel") + "/" + rs.getString("ProductCode")
+							+ "-" + rs.getString("ColorCode") + "-" + rs.getString("StaticUnitLabel") + "-2-EN.jpg";
+					shopProd.addImage(strawberryImg + "?_=" + System.currentTimeMillis());
 				}
 				
 				
@@ -122,9 +196,11 @@ public class Generator implements ProcessListener, Callable<Object>{
 				 * 
 				 */
 				int fps = 0;
-				for (Product prod : products) {
+				for (Product prod : Product.getAll()) {
+					
 					if (prod.getCode().equals(rs.getString("ProductCode"))) {
-						fps = prod.getFeatureImagesCount();
+						
+						fps = prod.getFeatureImagesCount(rs.getInt("UnitTypeID"));
 						break;
 					}
 				}
@@ -135,106 +211,31 @@ public class Generator implements ProcessListener, Callable<Object>{
 				
 				for (int fpCtr = 1; fpCtr <= fps; fpCtr++) {
 					
-					images.add(Helper.P("atgImgPrefix") + "staticimages/features/" + brandFeatures + "/"
-							+ rs.getString("ProductCode") + "-" + rs.getString("ColorCode") + "-"
-							+ rs.getString("StaticUnitLabel") + "-" + fpCtr + "-EN.jpg");
+					String featureImg = Helper.P("atgImgPrefix") + "staticimages/features/" + brandFeatures + "/"
+							+ rs.getString("ProductCode") + "-" + rs.getString("ColorCode") + "-" + rs.getString("StaticUnitLabel") + "-" + fpCtr + "-EN.jpg";
+					shopProd.addImage(featureImg + "?_=" + System.currentTimeMillis());
 				}
 				
 				// Packaging
-				images.add(Helper.P("atgImgPrefix") + "staticimages/features/" + brandFeatures + "/HC-CR-IPH6-5-EN.jpg");
+				String packagingImg = Helper.P("atgImgPrefix") + "staticimages/features/" + brandFeatures + "/HC-CR-IPH6-5-EN.jpg";
+				shopProd.addImage(packagingImg + "?_=" + System.currentTimeMillis());
 				
+				shopProds.put(variantLabel, shopProd);				
 				
-				/*
-				 * Generation
-				 * 
-				 */
-				GenerationTableData dta = new GenerationTableData(variantLabel, variants.size());
-				((LogTable) GenerationUI.getJComp("generationTable")).addRecord(dta);
-				
-				ShopifyProduct prodUp = new ShopifyProduct(
-					variantLabel,
-					rs.getString("VariantTitle").toUpperCase(),
-					description,
-					"Ecell Global",
-					rs.getString("Keyword").replace(" FOR", "").replaceAll(" for", "").toUpperCase(),
-					new ArrayList<>(variants),
-					new ArrayList<>(images)
-				);
-				
-				ProductsBuilder.addToQueue(prodUp);
-
-				/*
-				if (true) {
-					Database.close(con, rs);
-					return;
-				}
-				//*/
-				
-				if (isLast)
-					break;
-				
-				//****************** Clear caches / product
-				
-				rs.next();
-				variants = new ArrayList<>();
-				images = new ArrayList<>();
-				description = "";
-			}
-
-			variantLabel = rs.getString("VariantLabel");
-			description = rs.getString("Description").replace("%0d%0a", "")
-				.replace("%0d", "").replace("%0a", "")
-				.replace("<span class=\"emphasize\">", "<b>").replace("</span>", "</b>");
+			} // !shopProds.containsKey(variantLabel)
 			
-			String designImg = Helper.P("atgImgPrefix") + rs.getString("LineupLabel") + "/"
-					+ rs.getString("DesignLabel") + "/" + rs.getString("ProductCode") + "-"
-					+ rs.getString("ColorCode") + "-" + rs.getString("UnitLabel") + "-1.jpg";
+			String designImg = Helper.P("atgImgPrefix") + rs.getString("LineupLabel") + "/" + rs.getString("DesignLabel") + "/"
+					+ rs.getString("ProductCode") + "-" + rs.getString("ColorCode") + "-" + rs.getString("UnitLabel") + "-1.jpg";
 			
-			// add variant
-			// variants.add(new SVariant(rs.getString("DesignTitle"), rs.getDouble("Price"), rs.getString("CustomLabel"), designImg));
-			variants.add(new ShopifyVariant(rs.getString("DesignTitle"), rs.getDouble("Price"), rs.getString("CustomLabel"), designImg));
+			ShopifyVariant shopVar = new ShopifyVariant(
+					rs.getString("DesignTitle"), rs.getDouble("Price"), rs.getString("CustomLabel"), designImg + "?_=" + System.currentTimeMillis());
 			
-			if (rs.isLast()) {
-				rs.previous();
-				isLast = true;
-			}
-			
-			ctr++;
+			shopProds.get(variantLabel).addVariant(shopVar);
+			ProgressMonitor.incrementTotal(1);
 		}
-		
+
 		Database.close(con, rs);
+		return shopProds.values();
 	}
-
-	@Override
-	public void processDone(Map<String, Object> result) {
-		
-		synchronized(builderCountLock) {
-			productBuildersCount--;
-			
-			if (productBuildersCount == 0) {
-				
-				JLog.info("Generation done");
-				
-				for (ProcessListener l : listeners)
-					l.processDone(result);
-			}
-		}
-	}
-
-	@Override
-	public void processError(JashException e) {
-		
-		synchronized(builderCountLock) {
-			productBuildersCount--;
-			
-			if (productBuildersCount == 0) {
-				
-				JLog.info("Generation done but with errors");
-				
-				for (ProcessListener l : listeners)
-					l.processError(e);;
-			}
-		}
-		
-	}
+	
 }

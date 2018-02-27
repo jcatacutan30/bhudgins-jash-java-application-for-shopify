@@ -1,5 +1,6 @@
 package jash.generation;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.concurrent.Callable;
@@ -17,16 +18,16 @@ import jash.entity.ShopifyVariant;
 import jash.helpers.Helper;
 import jash.helpers.JashException;
 import jash.helpers.JashThreading;
-import jash.logging.JLog;
-import jash.ui.generation.LogTable;
-import jash.ui.generation.GenerationUI;
+import hudgins.bobby.logging.JLog;
+import jash.ui.MainUI;
+import jash.ui.tables.ListingLogTable;
 
 public class ProductsBuilder implements RequestListener, Callable<Object> {
 	
 	private static ConcurrentLinkedQueue<ShopifyProduct> prodQueue = new ConcurrentLinkedQueue<>();
 	private static AtomicBoolean isRunning = new AtomicBoolean(false);
 	
-	private static int maxThreads = 1;
+	private static int maxThreads = 2;
 
 	public static void addToQueue(ShopifyProduct prod) {
 		
@@ -40,7 +41,6 @@ public class ProductsBuilder implements RequestListener, Callable<Object> {
 				JashThreading.service.submit(new ProductsBuilder());
 			
 			isRunning.set(true);
-			JLog.info("Product builders running");
 		}
 		
 		/* 
@@ -52,9 +52,9 @@ public class ProductsBuilder implements RequestListener, Callable<Object> {
 	
 	public Object call() {
 		
-		LogTable logTable = (LogTable) GenerationUI.getJComp("generationTable");
+		ListingLogTable logTable = (ListingLogTable) MainUI.getJComp("listingLogTable");
 		
-		while (true) {
+		while (!ProgressMonitor.isDone()) {
 			
 			/*
 			 *  Check if queue is not empty
@@ -65,65 +65,93 @@ public class ProductsBuilder implements RequestListener, Callable<Object> {
 			try {
 				
 				shopProd = prodQueue.remove();
+
+				
+				/*
+				 *  Product creation
+				 *  
+				 */
+				String retry = "";
+				if (shopProd.getRetries() > 0)
+					retry = "Retry (" + shopProd.getRetries() + ") ";
+				
+				logTable.updateRemarks(shopProd.getVariantLabel(), retry + "Creating Shopify product");
+				
+				AdminProducts req = new AdminProducts(ApiAction.PRODUCTS_CREATE, shopProd.getStoreId(), shopProd);
+				req.addListener(this);
+				JashThreading.service.submit(req);
+				
+				Helper.secondSleep(1);
 				
 			} catch (NoSuchElementException e) {
 				
 				Helper.secondSleep(1);
 				continue;
 			}
-
-			
-			/*
-			 *  Product creation
-			 *  
-			 */
-			JLog.info("Product " + shopProd.getVariantLabel() + " building");
-			
-			shopProd.setStatus(ShopifyProduct.STATUS_ONGOING);
-			logTable.updateRemarks(shopProd.getVariantLabel(), "Sending request");
-			
-			AdminProducts req = new AdminProducts(ApiAction.PRODUCTS_CREATE, shopProd);
-			req.addListener(this);
-			JashThreading.service.submit(req);
-			
-			Helper.secondSleep(2);
 		}
+		
+		isRunning.set(false);
+		return null;
 	}
 
 	@Override
 	public void response(Response response) {
-		
-		ApiAction action = (ApiAction) response.data.get("apiAction");
-		
-		if (action.equals(ApiAction.PRODUCTS_CREATE)) {
 
-			LogTable logTable = (LogTable) GenerationUI.getJComp("generationTable");
-			ShopifyProduct shopProd = (ShopifyProduct) response.data.get("parameter");
+		ListingLogTable logTable = (ListingLogTable) MainUI.getJComp("listingLogTable");
+		ShopifyProduct shopProd = (ShopifyProduct) response.data.get("parameter");
+		
+		@SuppressWarnings("unchecked")
+		List<String> errors = (ArrayList<String>) response.data.get("errors");
+		if (errors.size() > 0) {
 			
-			@SuppressWarnings("unchecked")
-			List<String> errors = (List<String>) response.data.get("errors");
-			if (errors.size() > 0) {
+			AdminProducts req = new AdminProducts(ApiAction.PRODUCT_DELETE, shopProd.getStoreId(), shopProd.getProductId());
+			req.addListener(this);
+			JashThreading.service.submit(req);
+			
+			if (errors.contains("Incomplete images")) {
 				
-				logTable.updateRemarks(shopProd.getVariantLabel(), Joiner.on(", ").join(errors));
+				List<String> missingImages = Image.check(shopProd);
 				
-				if (shopProd.getProductId() == null)
-					return;
-				
-				AdminProducts req = new AdminProducts(ApiAction.PRODUCT_DELETE, shopProd.getProductId());
-				req.addListener(this);
-				JashThreading.service.submit(req);
-				
+				if (missingImages.size() > 0) {
+					
+					logTable.updateRemarks(shopProd.getVariantLabel(), "Missing image/s: " + Joiner.on(", ").join(missingImages));
+					ProgressMonitor.incrementProgress(5);
+				}
+				else {
+					
+					List<String> allImages = new ArrayList<>();
+					for (String url : shopProd.getImages())
+						allImages.add(url);
+					for (ShopifyVariant shopVar : shopProd.getVariants())
+						allImages.add(shopVar.getImageUrl());
+					
+					JLog.debug("Unable to load some image/s");
+					for (String uri : allImages)
+						JLog.debug(uri);
+					
+					logTable.updateRemarks(shopProd.getVariantLabel(), "Retrying. Shopify's unable to load some image/s. " + Joiner.on(",").join(allImages));
+					Helper.secondSleep(1);
+					
+					addToQueue(shopProd);
+				}
+
 				return;
 			}
-	
-			logTable.updateProductId(shopProd.getVariantLabel(), shopProd.getProductId());
-			logTable.updateRemarks(shopProd.getVariantLabel(), "Updating variants");
-			JLog.info("Product " + shopProd.getVariantLabel() + " created");
 			
-			for (ShopifyVariant shopVar : shopProd.getVariants()) {
-				shopVar.setProduct(shopProd);
-				VariantsBuilder.addToQueue(shopVar);
-			}
+			logTable.updateRemarks(shopProd.getVariantLabel(), "Errors: " + Joiner.on(", ").join(errors));
+			ProgressMonitor.incrementProgress(5);
+			
+			return;
+		}
+
+		logTable.updateProductId(shopProd.getVariantLabel(), shopProd.getProductId());
+		logTable.updateRemarks(shopProd.getVariantLabel(), "Updating variants");
+		
+		ProgressMonitor.incrementProgress(5);
+		
+		for (ShopifyVariant shopVar : shopProd.getVariants()) {
+			shopVar.setProduct(shopProd);
+			VariantsBuilder.addToQueue(shopVar);
 		}
 	}
 	
@@ -131,7 +159,7 @@ public class ProductsBuilder implements RequestListener, Callable<Object> {
 	public void statusUpdate(Object obj, String status) {
 
 		ShopifyProduct shopProd = (ShopifyProduct) obj;
-		LogTable logTable = (LogTable) GenerationUI.getJComp("generationTable");
+		ListingLogTable logTable = (ListingLogTable) MainUI.getJComp("listingLogTable");
 		
 		logTable.updateRemarks(shopProd.getVariantLabel(), status);
 	}
@@ -139,6 +167,10 @@ public class ProductsBuilder implements RequestListener, Callable<Object> {
 	@Override
 	public void error(JashException exc, Object parameter) {
 
-		JLog.error("Request error: " + exc.getMessage());
+		ListingLogTable logTable = (ListingLogTable) MainUI.getJComp("listingLogTable");
+		ShopifyProduct shopProd = (ShopifyProduct) parameter;
+		
+		logTable.updateRemarks(shopProd.getVariantLabel(), exc.getMessage());
+		ProgressMonitor.incrementProgress(5);
 	}
 }

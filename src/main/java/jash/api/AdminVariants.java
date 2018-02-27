@@ -11,8 +11,8 @@ import jash.helpers.JashException;
 
 public class AdminVariants extends AbstractRequest{
 
-	public AdminVariants(Object param) {
-		super(ApiAction.VARIANTS_UPDATE, param);
+	public AdminVariants(Object param, Integer sId) {
+		super(ApiAction.VARIANTS_UPDATE, sId, param);
 	}
 
 	@Override

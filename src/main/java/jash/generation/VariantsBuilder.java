@@ -12,9 +12,9 @@ import jash.entity.ShopifyVariant;
 import jash.helpers.Helper;
 import jash.helpers.JashException;
 import jash.helpers.JashThreading;
-import jash.logging.JLog;
-import jash.ui.generation.GenerationUI;
-import jash.ui.generation.LogTable;
+import hudgins.bobby.logging.JLog;
+import jash.ui.MainUI;
+import jash.ui.tables.ListingLogTable;
 
 public class VariantsBuilder implements RequestListener, Callable<Object> {
 	
@@ -31,7 +31,6 @@ public class VariantsBuilder implements RequestListener, Callable<Object> {
 				JashThreading.service.submit(new VariantsBuilder());
 			
 			isRunning.set(true);
-			JLog.info("Variants builder running");
 		}
 		
 		variantQueue.add(shopVar);
@@ -40,7 +39,7 @@ public class VariantsBuilder implements RequestListener, Callable<Object> {
 	@Override
 	public Object call() throws Exception {
 
-		while (true) {
+		while (!ProgressMonitor.isDone()) {
 			
 			/*
 			 *  Check if queue is not empty
@@ -51,41 +50,40 @@ public class VariantsBuilder implements RequestListener, Callable<Object> {
 			try {
 				
 				shopVar = variantQueue.remove();
+
+				/*
+				 *  Variant update
+				 *  
+				 */
+				AdminVariants req = new AdminVariants(shopVar, shopVar.getProduct().getStoreId());
+				req.addListener(this);
+				JashThreading.service.submit(req);
 				
 			} catch (NoSuchElementException e) {
 				
 				Helper.secondSleep(1);
 				continue;
 			}
-
-			/*
-			 *  Variant update
-			 *  
-			 */
-
-			JLog.info("Variant " + shopVar.getLabel() + " updating");
-			
-			shopVar.setStatus(ShopifyVariant.STATUS_ONGOING);
-			
-			AdminVariants req = new AdminVariants(shopVar);
-			req.addListener(this);
-			JashThreading.service.submit(req);
 		}
+		
+		isRunning.set(false);
+		return null;
 	}
 
 	@Override
 	public void response(Response response) {
 
-		LogTable logTable = (LogTable) GenerationUI.getJComp("generationTable");
+		ListingLogTable logTable = (ListingLogTable) MainUI.getJComp("listingLogTable");
 		ShopifyVariant shopVar = (ShopifyVariant) response.data.get("parameter");
 		logTable.incrementRevisedVariant(shopVar.getProductId());
+		ProgressMonitor.incrementProgress(1);
 	}
 	
 	@Override
 	public void statusUpdate(Object obj, String status) {
 		
 		ShopifyVariant shopVar = (ShopifyVariant) obj;
-		LogTable logTable = (LogTable) GenerationUI.getJComp("generationTable");
+		ListingLogTable logTable = (ListingLogTable) MainUI.getJComp("listingLogTable");
 		logTable.updateRemarks(shopVar.getProduct().getVariantLabel(), status);
 	}
 
@@ -93,6 +91,7 @@ public class VariantsBuilder implements RequestListener, Callable<Object> {
 	public void error(JashException exc, Object parameter) {
 
 		JLog.error(exc.getMessage());
+		ProgressMonitor.incrementProgress(1);
 	}
 
 

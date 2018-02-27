@@ -1,83 +1,97 @@
 package jash.api;
 
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.IntUnaryOperator;
 
 import jash.helpers.Helper;
+import jash.helpers.JashException;
 import jash.helpers.JashThreading;
-import jash.logging.JLog;
+import jash.model.Database;
 
 public class Key implements Callable<Object>{
 
-	private final Object counterLock = new Object();
-	
-	private final int bucketLimit = 10;
-	private final int perSecondLeak = 2;
-	private int counter = 0;
-	
-	private static List<Key> keys = new ArrayList<>();
+	private static Map<Integer, List<Key>> keys = new HashMap<>();
 
 	private String key;
 	private String password;
+	private String storeURL;
 	
-	static {
-
-		keys.add(new Key("3989f6ea227eb3ed5a68eccfdaaef857", "f8e659928bba071918454539078d2a61"));
-		keys.add(new Key("2b61ac8799daf9c1e94b7438f15f6ce2", "9821c0f042f4078b706d0a74af14e6df"));
-		keys.add(new Key("c951f68fd707d661a49dc445535f3146", "beeecbc288319e8e1d9ee0cc66d69c5c"));
-		keys.add(new Key("a530a458e9ef97579053016f0a462416", "b0fcbfb0697ab91cc873df003b436e0d"));		
-		keys.add(new Key("692e091b735269ce836ab7f3698d6edb", "bad4ea9c4bf2ea15d8fe23eb5e6048f7"));
-		keys.add(new Key("cc1d9a157c73050a787ea54f0d183371", "2c6e2c98bbd531b0f574fdb21fa6efe8"));
-		keys.add(new Key("23c03e5cb3e18380eb31b41443932ab2", "9bdbcf3c091d2cbb492579931699c89a"));
-		keys.add(new Key("8f512b0755d94939c0ac27a73190fc4a", "fd12e5875d5714363b7368b806f1d92f"));
-		
-	}
+	public static final int bucketLimit = 10;
+	 
+	private AtomicInteger bucket =  new AtomicInteger(0);
+	private AtomicInteger reserved = new AtomicInteger(0);
 	
-	public Key(String k, String p) {
+	private AtomicBoolean locked = new AtomicBoolean();;
+	
+	public Key(String k, String p, String s) {
 		
 		key = k;
 		password = p;
+		storeURL = s;
 		
 		JashThreading.service.submit(this);
 	}
 	
 	public Object call() {
 
+		// Leak
+		
 		while (true) {
 			
-			synchronized(counterLock) {
-				
-				counter -= perSecondLeak;
-				if (counter < 0)
-					counter = 0;
-			}
+			IntUnaryOperator iuo = x -> (x > 0) ? (x > 1 ? x - 2 : x - 1) : x;
+			bucket.getAndUpdate(iuo);
 
-			Helper.secondSleep(1);
+			Helper.millisecondSleep(1500);
 		}
+	}
+	
+	public void reserve() {
+		
+		reserved.incrementAndGet();
 	}
 	
 	public void throttle() {
+		
+		while (locked.get())
+			Helper.millisecondSleep(300);
 
 		while (true) {
-			
-			synchronized(counterLock) {
 	
-				if (counter <= bucketLimit) {
-					counter++;
-					break;
+			if (bucket.get() < bucketLimit) {
+				
+				int ctr = bucket.incrementAndGet();
+
+				if (ctr <= bucketLimit) {
+					reserved.decrementAndGet();
+					locked.set(true);
+					return;
 				}
 			}
 			
-			Helper.secondSleep(1);
+			Helper.millisecondSleep(1200);
 		}
 	}
 	
-	public synchronized int getAvailableThrottle() {
+	public synchronized void release() {
+		locked.set(false);
+	}
+	
+	public synchronized Boolean isLocked() {
+		return locked.get();
+	}
+	
+	public int getAvailableThrottle() {
 
-		synchronized(counterLock) {
-			return (bucketLimit - counter);
-		}
+		return bucketLimit - bucket.get() - reserved.get();
 	}
 
 	public String getKey() {
@@ -88,7 +102,46 @@ public class Key implements Callable<Object>{
 		return password;
 	}
 	
-	public static List<Key> getAll() {
-		return keys;
+	public static List<Key> getByStoreId() throws SQLException, JashException {
+		
+		if (keys.isEmpty())
+			Key.loadKeys();
+		
+		if (!keys.containsKey(1))
+			throw new JashException("No keys found for store with ID: " + Integer.toString(1));
+		
+		return keys.get(1);
+	}
+	
+	static String getUrlByStoreId(int storeId) throws SQLException, JashException {
+		
+		if (keys.isEmpty())
+			Key.loadKeys();
+		
+		if (!keys.containsKey(storeId))
+			throw new JashException("No keys found for store with ID: " + Integer.toString(storeId));
+		
+		return keys.get(storeId).get(0).storeURL;
+	}
+	
+	private static void loadKeys() throws SQLException {
+		
+		String query = Helper.P("keysQuery");
+		
+		Connection con = Database.connectReader();
+		ResultSet rs = Database.query(con, query);
+		
+		while (rs.next()) {
+			
+			int storeId = rs.getInt("StoreID");
+			
+			if (!keys.containsKey(storeId))
+				keys.put(storeId, new ArrayList<Key>());
+			
+			Key key = new Key(rs.getString("Key"), rs.getString("Password"), rs.getString("URL"));
+			keys.get(storeId).add(key);
+		}
+			
+		Database.close(con, rs); 
 	}
 }

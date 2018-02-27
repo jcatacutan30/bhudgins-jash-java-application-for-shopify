@@ -1,7 +1,6 @@
 package jash.inventory;
 
 import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -17,7 +16,7 @@ import jash.api.entity.SProduct;
 import jash.helpers.Helper;
 import jash.helpers.JashException;
 import jash.helpers.JashThreading;
-import jash.logging.JLog;
+import hudgins.bobby.logging.JLog;
 import jash.model.Database;
 
 public class Download implements RequestListener, Callable<Object>{
@@ -49,7 +48,7 @@ public class Download implements RequestListener, Callable<Object>{
 		params.put("page", page);
 		params.put("limit", limit);
 		
-		AdminProducts req = new AdminProducts(ApiAction.PRODUCTS_GETALL, params);
+		AdminProducts req = new AdminProducts(ApiAction.PRODUCTS_GETALL, 1, params);
 		req.addListener(this);
 		JashThreading.service.submit(req);
 	}
@@ -63,7 +62,7 @@ public class Download implements RequestListener, Callable<Object>{
 		
 		try {
 			
-			Connection con = Database.connectLocal();
+			Connection con = Database.connectReader();
 			
 			for (Object o : response.data.values()) {
 				

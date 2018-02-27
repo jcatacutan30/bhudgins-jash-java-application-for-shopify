@@ -16,7 +16,7 @@ public class SSmartCollection {
 	public SSmartCollection(String t) {
 		
 		title = t;
-		body = "<h1 style=\"display:none\">" + title + " - Cell phone and Tablet accessories, back cases, covers and skins.</h1>";
+		body = "<h1 style=\"display:none\">WWE World Wrestling Entertainment " + title + " - Cell phone / Tablet accessories, back cases, covers and skins.</h1>";
 	}
 	
 	public void addRule(String relation, String condition) {

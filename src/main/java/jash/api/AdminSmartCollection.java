@@ -10,13 +10,13 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import jash.api.entity.SSmartCollection;
 import jash.helpers.JashException;
-import jash.logging.JLog;
+import hudgins.bobby.logging.JLog;
 
 public class AdminSmartCollection extends AbstractRequest {
 
-	public AdminSmartCollection(ApiAction act, Object param) {
+	public AdminSmartCollection(ApiAction act, Integer sId, Object param) {
 		
-		super(ApiAction.SMART_COLLECTION_CREATE, param);
+		super(ApiAction.SMART_COLLECTION_CREATE, sId, param);
 	}
 
 	@Override

@@ -1,20 +1,18 @@
 package jash.api;
 
-import java.util.concurrent.Callable;
+import java.sql.SQLException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-import javax.swing.JLabel;
-
-import jash.helpers.Helper;
-import jash.helpers.JashThreading;
-import jash.logging.JLog;
-import jash.ui.generation.GenerationUI;
+import jash.helpers.JashException;
 
 public class Throttle{
 	
 	private static final Object keysLock = new Object();
-	private static Boolean running = false;
+	private static AtomicBoolean running = new AtomicBoolean();
 	
 	private static void keyLogger() {
+		
+		/*
 		
 		Callable<Object> updater = new Callable<Object>() {
 
@@ -37,46 +35,35 @@ public class Throttle{
 		};
 		
 		JashThreading.execService.submit(updater);
+		*/
 	}
 	
-	public static Key getKey() {
-
-		synchronized(keysLock) {
-			
-			if (!running) {
-				keyLogger();
-				running = true;
-			}
-		}
+	public static Key getKey() throws SQLException, JashException {
 		
 		Key key = null;
 				
+		synchronized(keysLock) {
+			
+			if (!running.get()) {
+				keyLogger();
+				running.set(true);;
+			}
+			
 			while (key == null) {
-				
-				synchronized(keysLock) {
-				
-					int availableThrottle = 0;
-						
-					for (Key k : Key.getAll()) {
-						
-						int at = k.getAvailableThrottle();
-						
-						if (at > 7) {
-							key = k;
-							break;
-						}
-						
-						if (at >= availableThrottle) {
-							key = k;
-							availableThrottle = at;
-						}
+					
+				for (Key k : Key.getByStoreId()) {
+					
+					int at = k.getAvailableThrottle();
+					
+					if (at > 5 && !k.isLocked()) {
+						key = k;
+						break;
 					}
 				}
-				
-				Helper.millisecondSleep(200);
 			}
-		
-		key.throttle();
+			
+			key.reserve();
+		}
 		
 		return key;
 	}

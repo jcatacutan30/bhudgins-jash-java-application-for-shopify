@@ -2,8 +2,6 @@ package jash.api.entity;
 
 import java.util.List;
 
-import jash.logging.JLog;
-
 public class SProduct {
 	
 	private long id;

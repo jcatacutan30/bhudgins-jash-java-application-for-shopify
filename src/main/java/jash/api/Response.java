@@ -10,7 +10,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jash.helpers.JashException;
-import jash.logging.JLog;
 
 public class Response {
 

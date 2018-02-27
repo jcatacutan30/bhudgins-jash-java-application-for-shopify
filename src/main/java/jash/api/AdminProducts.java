@@ -5,7 +5,6 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-
 import org.apache.http.client.methods.HttpDelete;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.methods.HttpPost;
@@ -13,6 +12,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import jash.api.entity.SProduct;
 import jash.api.entity.SVariant;
 import jash.helpers.Helper;
@@ -22,14 +22,14 @@ import jash.entity.ShopifyVariant;
 
 public class AdminProducts extends AbstractRequest{
 
-	public AdminProducts(ApiAction action, Object param) {
+	public AdminProducts(ApiAction action, Integer sId, Object param) {
 		
-		super(action, param);
+		super(action, sId, param);
 	}
 	
-	public AdminProducts(ApiAction action) {
+	public AdminProducts(ApiAction action, Integer sId) {
 		
-		this(action, new HashMap<>());
+		this(action, sId, new HashMap<>());
 	}
 
 	@Override
@@ -55,6 +55,9 @@ public class AdminProducts extends AbstractRequest{
 			
 			if (param.containsKey("publishStatus"))
 				q = q + "&published_status=" + param.get("publishedStatus");
+			
+			if (param.containsKey("title"))
+				q = q + "&title=" + param.get("title");
 		}
 		else if (action == ApiAction.PRODUCT_DELETE) {
 			
@@ -137,7 +140,6 @@ public class AdminProducts extends AbstractRequest{
 		}
 	}
 
-	@SuppressWarnings("unchecked")
 	@Override
 	protected void setResponse(Response response) {
 		
@@ -148,6 +150,7 @@ public class AdminProducts extends AbstractRequest{
 
 			ShopifyProduct shopProd = (ShopifyProduct) response.data.get("parameter");
 			JsonNode product = root.path("product");
+			List<String> errors = new ArrayList<>();
 
 			int variantsCount = shopProd.getVariants().size();
 			Iterator<JsonNode> iElems = product.path("images").elements();
@@ -158,8 +161,9 @@ public class AdminProducts extends AbstractRequest{
 				images.put(images.size(), image.path("id").asLong());
 			}
 			
-			if ((shopProd.getImages().size() + shopProd.getVariants().size()) != images.size())
-				((List<String>) response.data.get("errors")).add("Incomplete images");
+			if ((shopProd.getImages().size() + shopProd.getVariants().size()) != images.size()) {
+				errors.add("Incomplete images");
+			}
 			
 			Iterator<JsonNode> vElems = product.path("variants").elements();
 			for (int imagesCtr = images.size() - variantsCount; vElems.hasNext(); imagesCtr++) {
@@ -172,11 +176,13 @@ public class AdminProducts extends AbstractRequest{
 			shopProd.setHandle(product.path("handle").asText());
 			
 			data.put("parameter", shopProd);
+			data.put("errors", errors);
 		}
 		else if (action == ApiAction.PRODUCTS_GETALL) {
 			
-			JsonNode products = root.path("products");
+			data.put("products", new HashMap<String, Object>());
 			
+			JsonNode products = root.path("products");
 			Iterator<JsonNode> elements = products.elements();
 			
 			while (elements.hasNext()) {
@@ -186,9 +192,10 @@ public class AdminProducts extends AbstractRequest{
 				List<SVariant> variants = new ArrayList<>();
 				ArrayNode var = (ArrayNode) prod.path("variants");
 				Iterator<JsonNode> vElements = var.elements();
+				
 				while (vElements.hasNext()) {
 					
-					JsonNode vNode = elements.next();
+					JsonNode vNode = vElements.next();
 					
 					variants.add(new SVariant(
 							vNode.path("title").asText(),
@@ -201,9 +208,10 @@ public class AdminProducts extends AbstractRequest{
 				List<String> images = new ArrayList<>();
 				ArrayNode img = (ArrayNode) prod.path("images");
 				Iterator<JsonNode> iElements = img.elements();
+
 				while (iElements.hasNext()) {
 					
-					JsonNode iNode = elements.next();
+					JsonNode iNode = iElements.next();
 					images.add(iNode.path("src").asText());
 				}
 				
@@ -215,7 +223,10 @@ public class AdminProducts extends AbstractRequest{
 					prod.path("product_type").asText(),
 					variants, images);
 								
-				data.put(prod.path("id").asText(), product);
+				@SuppressWarnings("unchecked")
+				Map<String, Object> prodData = (Map<String, Object>) data.get("products");
+				prodData.put(prod.path("id").asText(), product);
+				// data.put("products", prodData);
 			}
 		}
 		

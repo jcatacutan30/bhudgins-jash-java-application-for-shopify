@@ -4,15 +4,10 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-
 import jash.helpers.Helper;
 
 public class Product {
-
-	private static Map<String, Product> products = new HashMap<>();
 	
 	private int id;
 	private String code;
@@ -68,8 +63,13 @@ public class Product {
 		return strawberry;
 	}
 
-	public Integer getFeatureImagesCount() {
-		return featureImagesCount;
+	public Integer getFeatureImagesCount(int unitTypeId) {
+		
+		int count = featureImagesCount;
+		if ((unitTypeId == 4 || unitTypeId == 2) && code.equals("LB"))
+			count = count - 1;
+		
+		return count;
 	}
 	
 	public String toString() {

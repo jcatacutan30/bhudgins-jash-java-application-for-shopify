@@ -35,6 +35,10 @@ public class SVariant {
 	public String getImageUrl() {
 		return imageUrl;
 	}
+	
+	public long getImageId() {
+		return imageId;
+	}
 
 	@Override
 	public String toString() {

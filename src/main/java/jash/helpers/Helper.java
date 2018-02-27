@@ -5,9 +5,7 @@ import java.io.IOException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Properties;
-import java.util.concurrent.TimeUnit;
-
-import jash.logging.JLog;
+import hudgins.bobby.logging.JLog;
 
 public class Helper {
 	
@@ -36,9 +34,6 @@ public class Helper {
 	public static void updateP(String key, String value) {
 		
 		prop.setProperty(key, value);
-
-		Thread currentThread = Thread.currentThread();
-		ClassLoader contextClassLoader = currentThread.getContextClassLoader();
 		
 		try {
 			

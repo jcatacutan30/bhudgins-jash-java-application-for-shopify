@@ -3,12 +3,12 @@ package jash.api;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Base64.Encoder;
 import java.util.concurrent.Callable;
 
-import org.apache.http.ConnectionReuseStrategy;
 import org.apache.http.HttpResponse;
 import org.apache.http.client.ClientProtocolException;
 import org.apache.http.client.HttpClient;
@@ -18,9 +18,6 @@ import org.apache.http.client.methods.HttpUriRequest;
 import org.apache.http.entity.ContentType;
 import org.apache.http.entity.StringEntity;
 import org.apache.http.impl.client.HttpClientBuilder;
-import org.apache.http.protocol.HttpContext;
-
-import com.fasterxml.jackson.core.JsonParseException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -28,14 +25,16 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.List;
 import jash.helpers.Helper;
 import jash.helpers.JashException;
-import jash.logging.JLog;
+import hudgins.bobby.logging.JLog;
 
 public abstract class AbstractRequest implements Callable<Object>{
 	
 	protected ApiAction action;
 	
 	protected String host;
+	protected Integer storeId;
 	protected Object parameter;
+	private Key key;
 	
 	protected HttpUriRequest uriRequest;
 	protected List<RequestListener> listeners = new ArrayList<>();
@@ -47,12 +46,19 @@ public abstract class AbstractRequest implements Callable<Object>{
 	
 	public static HttpClientBuilder httpClientBuilder = HttpClientBuilder.create();
 	
-	public AbstractRequest(ApiAction act, Object param) {
+	public AbstractRequest(ApiAction act, int sId, Object param) {
 		
 		action = act;
 		parameter = param;
+		storeId = sId;
 		
-		host = Helper.P("apiUri") + action.api.category + Helper.SH + action.api;
+		try {
+			host = Key.getUrlByStoreId(sId) + action.api.category + Helper.SH + action.api;
+		}
+		catch (Exception e){
+			
+			JLog.error("Unable to fetch Store URL");
+		}
 	}
 	
 	public void addListener(RequestListener listener) {
@@ -76,7 +82,7 @@ public abstract class AbstractRequest implements Callable<Object>{
 			setJsonData();
 			
 			while (true) {
-				
+
 				startRequest();
 				
 				JsonNode root = response.getJsonNode();
@@ -89,7 +95,6 @@ public abstract class AbstractRequest implements Callable<Object>{
 					Helper.secondSleep(2);
 					continue;
 				}
-				
 				break;
 			}
 			
@@ -108,7 +113,7 @@ public abstract class AbstractRequest implements Callable<Object>{
 			}
 			
 		}
-		catch (IOException | JashException e) {
+		catch (IOException | JashException | SQLException e) {
 			
 			e.printStackTrace();
 		
@@ -121,16 +126,17 @@ public abstract class AbstractRequest implements Callable<Object>{
 		return null;
 	}
 	
-	private String getAuthorization() {
+	private String getAuthorization() throws SQLException, JashException {
 
-		Key key = Throttle.getKey();
+		key = Throttle.getKey();
+		key.throttle();
 		
 		String auth = key.getKey() + ":" + key.getPassword();
 		Encoder encoder = Base64.getEncoder();
 		return "Basic " + new String(encoder.encode(auth.getBytes()));
 	}
 	
-	protected void startRequest() throws ClientProtocolException, JsonProcessingException, IOException {
+	protected void startRequest() throws ClientProtocolException, JsonProcessingException, IOException, SQLException, JashException {
 		
 		uriRequest.setHeader("Authorization", getAuthorization());
 		
@@ -159,13 +165,10 @@ public abstract class AbstractRequest implements Callable<Object>{
 				httpResponse = httpClient.execute(uriRequest);
 				requestOk = true;
 				
-			} catch (Exception e) {
-				
-				JLog.info("Request error. retrying...");
+			} catch (IOException e) {
 				Helper.secondSleep(3);
 			}
 		}
-		
 		
 		BufferedReader rd = new BufferedReader(
 	        new InputStreamReader(httpResponse.getEntity().getContent()));
@@ -175,6 +178,8 @@ public abstract class AbstractRequest implements Callable<Object>{
 		String line = "";
 		while ((line = rd.readLine()) != null)
 			result.append(line);
+		
+		key.release();
 				
 		String responseString = result.toString();
 		
@@ -190,6 +195,8 @@ public abstract class AbstractRequest implements Callable<Object>{
 				startRequest();
 				return;
 			}
+			
+			JLog.error(e.getMessage());
 		}
 		
 		response.data.put("requestName", requestName);
