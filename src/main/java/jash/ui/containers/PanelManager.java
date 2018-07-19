@@ -29,13 +29,13 @@ public class PanelManager {
 			toggleSearch(false);
 			toggleOthers(false);
 			
-			new ListingPanel(MainUI.getJComp("controlPanel"));
+			new ListingOptionsPanel(MainUI.getJComp("optionsPanel"));
 			new ListingLogTable(MainUI.getJComp("logPanel"));
 		}
 		else {
 
-			if (MainUI.jCompExist("listingPanel"))
-				MainUI.remove("listingPanel");
+			if (MainUI.jCompExist("listingOptionsPanel"))
+				MainUI.remove("listingOptionsPanel");
 
 			if (MainUI.jCompExist("listingPanel"))
 				MainUI.remove("listingLogTable");
@@ -78,7 +78,7 @@ public class PanelManager {
 			toggleListing(false);
 			toggleSearch(false);
 			
-			new OthersPanel(MainUI.getJComp("controlPanel"));
+			new OthersPanel(MainUI.getJComp("optionsPanel"));
 		}
 		else {
 

@@ -17,8 +17,10 @@ import jash.entity.ShopifyProduct;
 import jash.entity.ShopifyVariant;
 import jash.helpers.Helper;
 import jash.helpers.JashException;
+import hudgins.bobby.data.BProp;
 import hudgins.bobby.logging.JLog;
-import jash.model.Database;
+import hudgins.bobby.data.Database;
+import jash.model.Lineup;
 import jash.model.Product;
 import jash.ui.MainUI;
 import jash.ui.tables.ListingLogTableData;
@@ -28,13 +30,45 @@ public class Generator implements Callable<Object>{
 	
 	private int productId;
 	private int lineupId;
+	private int brandId;
+	private int languageId;
+	private int currencyId;
 	
 	private List<ProcessListener> listeners = new ArrayList<>();
 
-	public Generator(int product, int lineup) {
+	public Generator(int product, int lineup, int brand, int country) {
 		
 		productId = product;
 		lineupId = lineup;
+		brandId = brand;
+		
+		try {
+			setCountry(country);
+		} catch (SQLException e) {
+			errorPrompt(e.getMessage());
+		}
+	}
+	
+	public Generator(int product, int lineup, int country) {
+		this(product, lineup, 0, country);
+	}
+	
+	private void setCountry(int cid) throws SQLException {
+		
+		String query = "SELECT * FROM `cfxb2b_db`.`countries` WHERE `CountryID` = " + cid;
+		
+		String tmp = BProp.get("mainDatabase");
+		String[] mainDB = tmp.split(";");
+		
+		Connection con = Database.connect(mainDB[0], mainDB[1], mainDB[2]);
+		ResultSet rs = Database.query(con, query);
+		
+		rs.next();
+		
+		languageId = rs.getInt("LanguageID");
+		currencyId = rs.getInt("CurrencyID");
+		
+		Database.close(con, rs);
 	}
 	
 	public void addListener(ProcessListener l) {
@@ -49,8 +83,6 @@ public class Generator implements Callable<Object>{
 			processItems();
 			
 			while (!ProgressMonitor.isDone()) {
-				
-				((ListingLogTable) MainUI.getJComp("listingLogTable")).fireTableChanged();
 				Helper.secondSleep(2);
 			}
 			
@@ -70,8 +102,8 @@ public class Generator implements Callable<Object>{
 
 		JLog.info("Generation started");
 		ListingLogTable logTable = (ListingLogTable) MainUI.getJComp("listingLogTable");
-		
 		Collection<ShopifyProduct> shopProds = Collections.emptyList();
+		
 		try {
 			
 			shopProds = fetchItems();
@@ -85,7 +117,7 @@ public class Generator implements Callable<Object>{
 		
 		for (ShopifyProduct shopProd : shopProds ) {
 
-			ListingLogTableData dta = new ListingLogTableData(shopProd.getVariantLabel(), shopProd.getVariants().size());
+			ListingLogTableData dta = new ListingLogTableData(shopProd);
 			logTable.addRecord(dta);
 			ProductsBuilder.addToQueue(shopProd);
 		}
@@ -103,12 +135,45 @@ public class Generator implements Callable<Object>{
 		JLog.info("Fetching data. Please wait.");
 		Map<String, ShopifyProduct> shopProds = new HashMap<>();
 		
-		String query = Helper.P("itemsQuery")
-				.replace("___PRODUCT_ID___", Integer.toString(productId))
-				.replace("___LINEUP_ID___", Integer.toString(lineupId));
+		String lId = Integer.toString(lineupId);
+		if (lineupId == 0) {
+			lId = "";
+			List<Lineup> ls = Lineup.getByBrandId(brandId);
+			for (Lineup l : ls) {
+				lId = lId + ", " + Integer.toString(l.getId());
+			}
+			lId = lId.substring(2);
+		}
 		
-		Connection con = Database.connectReader();
-		ResultSet rs = Database.query(con, query);
+		String langId = "= " + Integer.toString(languageId);
+		if (languageId == 1 || languageId == 2)
+			langId = "IN (1, 2)";
+		
+		String query = Helper.P("itemsQuery")
+				.replaceAll("___PRODUCT_ID___", Integer.toString(productId))
+				.replaceAll("___LINEUP_ID___", lId)
+				.replaceAll("___LANGUAGE_ID___", langId)
+				.replaceAll("___CURRENCY_ID___", Integer.toString(currencyId));
+
+		String tmp = BProp.get("mainDatabase");
+		String[] mainDB = tmp.split(";");
+		
+		Connection con = null;
+		ResultSet rs = null;
+		
+		try {
+			
+			con = Database.connect(mainDB[0], mainDB[1], mainDB[2]);
+			rs = Database.query(con, query);
+			
+		} catch (SQLException e) {
+			
+			Database.close(con, rs);
+			throw e;
+		}
+		
+		JLog.debug("Data fetched");
+		
 		
 		if (!rs.next()) {
 			
@@ -128,6 +193,7 @@ public class Generator implements Callable<Object>{
 		while(rs.next()) {
 			
 			String variantLabel = rs.getString("VariantLabel");
+			String customLabel = rs.getString("CustomLabel");
 			
 			if (!shopProds.containsKey(variantLabel)) {
 				/*
@@ -138,16 +204,22 @@ public class Generator implements Callable<Object>{
 					.replace("%0d", "").replace("%0a", "")
 					.replace("<span class=\"emphasize\">", "<b>").replace("</span>", "</b>");
 				
-				String productType = rs.getString("Keyword").replace(" FOR", "").replaceAll(" for", "").toUpperCase();
+				String productType = rs.getString("Keyword").replace(" FOR", "").replaceAll(" for", "").replaceAll(" For", "");
 
 				String variantTitle = "";
 				try {
 					
-					variantTitle = rs.getString("VariantTitle").toUpperCase();
+					variantTitle = rs.getString("VariantTitle");
+					
+					if (rs.getString("BrandTitle").length() == 0
+							|| rs.getString("LineupTitle").length() == 0
+							|| rs.getString("DesignTitle").length() == 0
+							|| rs.getString("UnitTitle").length() == 0)
+						throw new Exception("Missing Title");
 					
 				} catch (Exception e) {
 					
-					String errorMsg = "Incomplete titles for " + variantLabel + "\nBrand = " + rs.getString("BrandTitle") +"\nLineup = " + rs.getString("LineupTitle")
+					String errorMsg = "Incomplete titles for " + customLabel + "\nBrand = " + rs.getString("BrandTitle") +"\nLineup = " + rs.getString("LineupTitle")
 					+ "\nDesign = " + rs.getString("DesignTitle") + "\nUnit = " + rs.getString("UnitTitle");
 					
 					throw new JashException(errorMsg);
@@ -164,7 +236,12 @@ public class Generator implements Callable<Object>{
 				*/
 
 				ShopifyProduct shopProd = new ShopifyProduct(variantLabel, variantTitle, description, productType, sId);
-				ProgressMonitor.incrementTotal(5);
+				shopProd.addMeta("BrandTitle", rs.getString("BrandTitle"));
+				shopProd.addMeta("LineupTitle", rs.getString("LineupTitle"));
+				shopProd.addMeta("ProductTitle", rs.getString("Keyword"));
+				shopProd.addMeta("UnitTitle", rs.getString("UnitTitle"));
+				
+				// ProgressMonitor.incrementTotal(5);
 				
 				/*
 				 * Set Shopify product object images
@@ -231,7 +308,7 @@ public class Generator implements Callable<Object>{
 					rs.getString("DesignTitle"), rs.getDouble("Price"), rs.getString("CustomLabel"), designImg + "?_=" + System.currentTimeMillis());
 			
 			shopProds.get(variantLabel).addVariant(shopVar);
-			ProgressMonitor.incrementTotal(1);
+			// ProgressMonitor.incrementTotal(1);
 		}
 
 		Database.close(con, rs);

@@ -6,9 +6,9 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import hudgins.bobby.process.IBProgressMonitor;
 import jash.helpers.Helper;
 import jash.helpers.JashThreading;
-import jash.logging.IStatusProgress;
 
 public class ProgressMonitor implements Callable<Object> {
 	
@@ -18,7 +18,7 @@ public class ProgressMonitor implements Callable<Object> {
 	private static AtomicBoolean isRunning = new AtomicBoolean(false);
 	private static AtomicBoolean isDone = new AtomicBoolean(false);
 	
-	private static List<IStatusProgress> listeners = new ArrayList<>();
+	private static List<IBProgressMonitor> listeners = new ArrayList<>();
 	
 	public static synchronized void reset() {
 		
@@ -32,7 +32,7 @@ public class ProgressMonitor implements Callable<Object> {
 		total.set(0);
 	}
 	
-	public static void addListener(IStatusProgress l) {
+	public static void addListener(IBProgressMonitor l) {
 		listeners.add(l);
 	}
 	
@@ -53,8 +53,8 @@ public class ProgressMonitor implements Callable<Object> {
 				}
 			}
 			
-			for (IStatusProgress l : listeners)
-				l.updateStatus(progress.get(), total.get());
+			for (IBProgressMonitor l : listeners)
+				l.progressed(progress.get(), total.get());
 		}
 	
 		isRunning.set(false);

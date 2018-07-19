@@ -6,6 +6,8 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
+import hudgins.bobby.data.BProp;
+import hudgins.bobby.data.Database;
 import jash.helpers.Helper;
 
 public class Lineup {
@@ -19,6 +21,10 @@ public class Lineup {
 		id = i;
 		label = lbl;
 		name = nme;
+	}
+	
+	public static Lineup getForAll() {
+		return new Lineup(0, "ALL", "All");
 	}
 
 	public int getId() {
@@ -46,10 +52,15 @@ public class Lineup {
 		
 		List<Lineup> lineups = new ArrayList<>();
 		
+		Connection con = null;
+		ResultSet rs = null;
+		
 		try {
-			
-			Connection con = Database.connectReader();
-			ResultSet rs = Database.query(con, query);
+
+			String tmp = BProp.get("mainDatabase");
+			String[] mainDB = tmp.split(";");
+			con = Database.connect(mainDB[0], mainDB[1], mainDB[2]);
+			rs = Database.query(con, query);
 			
 			while (rs.next()) {
 				
@@ -60,6 +71,7 @@ public class Lineup {
 			
 		} catch (SQLException e) {
 			
+			Database.close(con, rs);
 			Helper.exit(e);
 		}
 		

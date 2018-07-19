@@ -24,7 +24,7 @@ public class BrandsComboBox extends JComboBox<Brand>{
 			JLog.error("Unable to load brands");
 		}
 		
-		MainUI.addJComp(parent, this, "brandsComboBox", new GBC(0, 1));
+		MainUI.addJComp(parent, this, "brandsComboBox", new GBC(1, 0));
 	}
 	
 	private void loadBrands() throws SQLException {

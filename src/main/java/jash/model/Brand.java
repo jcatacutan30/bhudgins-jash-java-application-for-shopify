@@ -5,6 +5,8 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
+import hudgins.bobby.data.BProp;
+import hudgins.bobby.data.Database;
 import jash.helpers.Helper;
 
 public class Brand extends Helper{
@@ -30,8 +32,12 @@ public class Brand extends Helper{
 		
 		List<Brand> brands = new ArrayList<>();
 		
-		String query = "SELECT * FROM cfxb2b_db.brands WHERE IsCustom = 0 ORDER BY Label";
-		Connection con = Database.connectReader();
+		String query = "SELECT * FROM cfxb2b_db.brands ORDER BY Label";
+
+		String tmp = BProp.get("mainDatabase");
+		String[] mainDB = tmp.split(";");
+		Connection con = Database.connect(mainDB[0], mainDB[1], mainDB[2]);
+		
 		rs = Database.query(con, query);
 		
 		while (rNext()) {
@@ -46,6 +52,8 @@ public class Brand extends Helper{
 				)
 			);
 		}
+		
+		Database.close(con);
 		
 		return brands;
 	}

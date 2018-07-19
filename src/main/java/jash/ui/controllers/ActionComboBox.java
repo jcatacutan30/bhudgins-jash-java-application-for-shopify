@@ -22,7 +22,11 @@ public class ActionComboBox extends JComboBox<String> implements ItemListener {
 		
 		this.addItemListener(this);
 		
-		MainUI.addJComp(parent, this, "actionComboBox", new GBC());
+		GBC gbc = new GBC();
+		gbc.anchor = GBC.NORTHWEST;
+		gbc.fill = GBC.NONE;
+		
+		MainUI.addJComp(parent, this, "actionComboBox", gbc);
 	}
 
 	@Override

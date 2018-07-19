@@ -16,9 +16,10 @@ public class ShopifyProduct {
 
 	private List<ShopifyVariant> variants = new ArrayList<>();
 	private Map<Integer, Long> imageIds = new HashMap<>();
+	private Map<String, String> metafields = new HashMap<>();
 
 	private String variantLabel;
-	private Long productId;
+	private Long productId = 0L;
 	private String handle;
 	
 	private int storeId;
@@ -53,6 +54,11 @@ public class ShopifyProduct {
 		}
 	}
 	
+	public void addMeta(String key, String value) {
+		
+		metafields.put(key, value);
+	}
+	
 	public void addVariant(ShopifyVariant shopVar) {
 		try {
 			variants.add(shopVar);
@@ -75,6 +81,10 @@ public class ShopifyProduct {
 	
 	public void addImageId(Long id) {
 		imageIds.put(imageIds.size(), id);
+	}
+	
+	public Map<String, String> getMeta() {
+		return metafields;
 	}
 	
 	public String getHandle() {

@@ -2,8 +2,12 @@ package jash.ui;
 
 import hudgins.bobby.UI.AbstractMainUi;
 
-@SuppressWarnings("serial")
 public class CollectionsUI extends AbstractMainUi{
+
+	/**
+	 * 
+	 */
+	private static final long serialVersionUID = -4465910157834837542L;
 
 	public CollectionsUI() {
 		

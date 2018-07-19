@@ -3,6 +3,7 @@ package jash.ui.controllers;
 import java.awt.Container;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.JComboBox;
@@ -24,7 +25,7 @@ public class LineupsComboBox extends JComboBox<Lineup> implements ActionListener
 		JComboBox<?> brands = (JComboBox<?>) MainUI.getJComp("brandsComboBox");
 		brands.addActionListener(this);
 		
-		MainUI.addJComp(parent, this, "lineupsComboBox", new GBC(0, 2));
+		MainUI.addJComp(parent, this, "lineupsComboBox", new GBC(1, 1));
 		
 		actionPerformed(new ActionEvent(this, 0, "Empty"));
 	}
@@ -40,9 +41,11 @@ public class LineupsComboBox extends JComboBox<Lineup> implements ActionListener
 		Brand brand = (Brand) brands.getSelectedItem();
 
 		removeAllItems();
-		List<Lineup> lineups = Lineup.getByBrandId(brand.getId());
+		List<Lineup> lineups = new ArrayList<Lineup>();
+		lineups.add(Lineup.getForAll());
+		lineups.addAll(Lineup.getByBrandId(brand.getId()));
 		
-		if (lineups.size() == 0)
+		if (lineups.size() == 1)
 			JLog.error("Selected brand has no lineups");
 		
 		else {

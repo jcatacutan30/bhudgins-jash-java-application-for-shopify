@@ -6,10 +6,7 @@ import java.awt.GridBagLayout;
 import javax.swing.JPanel;
 import hudgins.bobby.UI.GBC;
 import jash.ui.MainUI;
-import jash.ui.controllers.SearchButton;
-import jash.ui.controllers.SearchTextField;
-import jash.ui.controllers.SelectAllCheck;
-import jash.ui.controllers.SelectAllResultCheck;
+import jash.ui.controllers.SearchQueryPanel;
 
 public class SearchOptionsPanel extends JPanel {
 	
@@ -19,13 +16,11 @@ public class SearchOptionsPanel extends JPanel {
 		
 		setLayout(new GridBagLayout());
 		
-		new SelectAllCheck(this);
-		new SelectAllResultCheck(this);
-		
-		new SearchTextField(this);
-		new SearchButton(this);
+		new SearchQueryPanel(this);
+		new SearchSelectionPanel(this);
+		new SearchPaginationPanel(this);
 
-		GBC c = new GBC(0, 1);
+		GBC c = new GBC();
 		c.weightx = 1;
 		
 		MainUI.addJComp(parent, this, "searchOptionsPanel", c);

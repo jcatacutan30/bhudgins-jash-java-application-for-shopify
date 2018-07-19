@@ -7,15 +7,15 @@ import java.awt.event.ActionListener;
 import javax.swing.JButton;
 
 import hudgins.bobby.UI.GBC;
-import jash.api.RequestListener;
-import jash.api.Response;
-import jash.helpers.JashException;
-import jash.helpers.JashThreading;
-import jash.inventory.Download;
+import hudgins.bobby.data.BProp;
+import jash.inventory.InventoryDownload;
+import jash.logic.ProductsGetter;
 import hudgins.bobby.logging.JLog;
+import hudgins.bobby.process.BThread;
+import hudgins.bobby.process.IBProgressMonitor;
 import jash.ui.MainUI;
 
-public class InventoryDownloadButton extends JButton implements ActionListener, RequestListener{
+public class InventoryDownloadButton extends JButton implements ActionListener, IBProgressMonitor{
 
 	private static final long serialVersionUID = 5882635400381467536L;
 
@@ -29,24 +29,26 @@ public class InventoryDownloadButton extends JButton implements ActionListener, 
 	@Override
 	public void actionPerformed(ActionEvent e) {
 		
-		Download dl = new Download();
+		InventoryDownload dl = new InventoryDownload(1227);
 		dl.addListener(this);
-		JashThreading.service.submit(dl);
+		dl.addListener((StatusProgressBar) MainUI.getJComp("statusProgressBar"));
+		BThread.addExecService(dl);
+		
+		ProductsGetter pg = new ProductsGetter("", true);
+		pg.addListener(new IBProgressMonitor() {
+			@Override
+			public void done(Object object) {
+				
+				double totalPages = Integer.parseInt(object.toString()) / Integer.parseInt(BProp.get("productGetAllLimit"));
+				dl.setTotalCount((int) Math.ceil(totalPages));
+			}
+		});
+		BThread.addExecService(pg);
 	}
 
 	@Override
-	public void response(Response response) {
+	public void done() {
 		
 		JLog.info("Done!");
-	}
-	
-	@Override 
-	public void statusUpdate(Object obj, String status) {
-		
-	}
-
-	@Override
-	public void error(JashException exc, Object parameter) {
-		
 	}
 }

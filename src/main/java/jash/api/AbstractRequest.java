@@ -51,9 +51,11 @@ public abstract class AbstractRequest implements Callable<Object>{
 		action = act;
 		parameter = param;
 		storeId = sId;
+		// key = Throttle.getKey();
 		
 		try {
-			host = Key.getUrlByStoreId(sId) + action.api.category + Helper.SH + action.api;
+			// host = key.getURL() + action.api.category + Helper.SH + action.api;
+			host = action.api.category + Helper.SH + action.api;
 		}
 		catch (Exception e){
 			
@@ -78,67 +80,71 @@ public abstract class AbstractRequest implements Callable<Object>{
 		try {
 
 			setHost();
-			setUriRequest();
 			setJsonData();
 			
 			while (true) {
 
 				startRequest();
 				
+
+				// setStatus("Checking errors");
+				
 				JsonNode root = response.getJsonNode();
 				JsonNode errorNode = root.path("errors");
 				if (!errorNode.isMissingNode()) {
 					
-					for (RequestListener listener : listeners)
-						listener.statusUpdate(parameter, errorNode.asText() + ". Retrying...");
-					
-					Helper.secondSleep(2);
+					setStatus(errorNode.asText() + ". Retrying...");
+					Helper.secondSleep(1);
 					continue;
 				}
+
+				// setStatus("Call Loop Done");
 				break;
 			}
-			
+
+			// setStatus("Setting response");
 			setResponse(response);
-			
+
+			// setStatus("Returning response to listeners");
 			for (RequestListener listener : listeners)
 				listener.response(response);
+			// setStatus("Response returned to listeners");
 			
-		} catch (JsonProcessingException e) {
+		} catch (IOException | JashException | SQLException e) {
+			
+
+			// setStatus("Json error: " + e.getMessage());
+			// JLog.debug(response.getResponseString());
 			
 			e.printStackTrace();
 			
 			for (RequestListener l : listeners) {
-				l.statusUpdate(parameter, "Error processing response");
-				l.error(new JashException("Error processing response", e), parameter);
+				l.statusUpdate(parameter, "Error processing response: " + response.getResponseString());
+				l.error(new JashException("Error processing response: " + response.getResponseString(), e), parameter);
 			}
 			
 		}
-		catch (IOException | JashException | SQLException e) {
-			
-			e.printStackTrace();
-		
-			for (RequestListener l : listeners) {
-				l.statusUpdate(parameter, "Error processing response");
-				l.error(new JashException("Request Error: " + e.getMessage(), e), parameter);
-			}
-		}
-		
+
+		// setStatus("AbstractRequest call end");
 		return null;
 	}
 	
-	private String getAuthorization() throws SQLException, JashException {
-
-		key = Throttle.getKey();
-		key.throttle();
+	private String getAuthorization(Key key) throws SQLException, JashException {
 		
 		String auth = key.getKey() + ":" + key.getPassword();
 		Encoder encoder = Base64.getEncoder();
+		
 		return "Basic " + new String(encoder.encode(auth.getBytes()));
 	}
 	
 	protected void startRequest() throws ClientProtocolException, JsonProcessingException, IOException, SQLException, JashException {
+
+		key = Key.getAvailableKey();
+		host = key.getURL() + host;
+		setUriRequest();
 		
-		uriRequest.setHeader("Authorization", getAuthorization());
+		String auth = getAuthorization(key);
+		uriRequest.setHeader("Authorization", auth);
 		
 		if (uriRequest instanceof HttpPost || uriRequest instanceof HttpPut) {
 			
@@ -166,9 +172,13 @@ public abstract class AbstractRequest implements Callable<Object>{
 				requestOk = true;
 				
 			} catch (IOException e) {
+
+				setStatus("Retry after 3s");
 				Helper.secondSleep(3);
 			}
 		}
+
+		// setStatus("Parsing response");
 		
 		BufferedReader rd = new BufferedReader(
 	        new InputStreamReader(httpResponse.getEntity().getContent()));
@@ -178,20 +188,22 @@ public abstract class AbstractRequest implements Callable<Object>{
 		String line = "";
 		while ((line = rd.readLine()) != null)
 			result.append(line);
-		
-		key.release();
 				
 		String responseString = result.toString();
 		
 		try {
-			
+
+			// setStatus("Response object");
 			response = new Response(action, responseString);
+			// setStatus("Response objectdone");
 			
 		} catch (JashException e) {
 			
+			setStatus("Error " + e.getMessage());
+			
 			if (e.getMessage().equals("Server: Something went wrong")) {
 				
-				Helper.millisecondSleep(500);
+				Helper.millisecondSleep(100);
 				startRequest();
 				return;
 			}
@@ -203,6 +215,14 @@ public abstract class AbstractRequest implements Callable<Object>{
 		response.data.put("apiAction", action);
 		response.data.put("parameter", parameter);
 		response.data.put("errors", new ArrayList<String>());
+		
+		// setStatus("Request done");
+	}
+	
+	private void setStatus(String status) {
+
+		for (RequestListener listener : listeners)
+			listener.statusUpdate(parameter, status);
 	}
 	
 	public String getRequestName() {

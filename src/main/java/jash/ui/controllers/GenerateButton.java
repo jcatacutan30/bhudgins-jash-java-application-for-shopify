@@ -14,6 +14,7 @@ import jash.helpers.JashException;
 import jash.helpers.JashThreading;
 import jash.generation.Generator;
 import hudgins.bobby.logging.JLog;
+import jash.model.Brand;
 import jash.model.Lineup;
 import jash.model.Product;
 import jash.ui.MainUI;
@@ -26,13 +27,14 @@ public class GenerateButton extends JButton implements ActionListener, ProcessLi
 	public GenerateButton(Container parent) {
 		
 		super("Generate");
-
-		GBC c = new GBC(0, 3);
-		c.anchor = GBC.LINE_END;
-		
-		MainUI.addJComp(parent, this, "generateButton", c);
-		
 		addActionListener(this);
+
+		GBC c = new GBC(2, 0);
+		c.anchor = GBC.EAST;
+		c.weightx = 1;
+		c.fill = GBC.NONE;
+		
+		MainUI.addJComp(parent, this, "generateButton", c);	
 	}
 
 	@Override
@@ -46,18 +48,25 @@ public class GenerateButton extends JButton implements ActionListener, ProcessLi
 		JComboBox<Lineup> lineupCombo = (JComboBox<Lineup>) MainUI.getJComp("lineupsComboBox");
 		Lineup lineup = (Lineup) lineupCombo.getSelectedItem();
 		
+		@SuppressWarnings("unchecked")
+		JComboBox<Brand> brandCombo = (JComboBox<Brand>) MainUI.getJComp("brandsComboBox");
+		Brand brand = (Brand) brandCombo.getSelectedItem();
+		
 		ProgressMonitor.reset();
 		ListingLogTable logTable = (ListingLogTable) MainUI.getJComp("listingLogTable");
 		logTable.clear();
 		
+		KeySetComboBox kscb = (KeySetComboBox) MainUI.getJComp("keySetsComboBox");
+		
 		setEnabled(false);
 		((ActionComboBox) MainUI.getJComp("actionComboBox")).setEnabled(false);
-		((BrandsComboBox) MainUI.getJComp("brandsComboBox")).setEnabled(false);
 		productCombo.setEnabled(false);
 		lineupCombo.setEnabled(false);
+		brandCombo.setEnabled(false);
+		kscb.setEnabled(false);
 		
-		Generator gen = new Generator(product.getId(), lineup.getId());
-		gen.addListener(this);
+		Generator gen = new Generator(product.getId(), lineup.getId(), brand.getId(), kscb.getSelectedKeySet().getCountryId());
+		gen.addListener(this); 
 		JashThreading.execService.submit(gen);
 	}
 
@@ -73,6 +82,7 @@ public class GenerateButton extends JButton implements ActionListener, ProcessLi
 		((BrandsComboBox) MainUI.getJComp("brandsComboBox")).setEnabled(true);
 		((JComboBox<Product>) MainUI.getJComp("productComboBox")).setEnabled(true);
 		((JComboBox<Lineup>) MainUI.getJComp("lineupsComboBox")).setEnabled(true);
+		((KeySetComboBox) MainUI.getJComp("keySetCombobox")).setEnabled(true);
 	}
 
 	@SuppressWarnings("unchecked")
@@ -87,5 +97,6 @@ public class GenerateButton extends JButton implements ActionListener, ProcessLi
 		((BrandsComboBox) MainUI.getJComp("brandsComboBox")).setEnabled(true);
 		((JComboBox<Product>) MainUI.getJComp("productComboBox")).setEnabled(true);
 		((JComboBox<Lineup>) MainUI.getJComp("lineupsComboBox")).setEnabled(true);
+		((KeySetComboBox) MainUI.getJComp("keySetCombobox")).setEnabled(true);
 	}
 }

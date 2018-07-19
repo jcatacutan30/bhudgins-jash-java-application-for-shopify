@@ -1,10 +1,14 @@
 package jash.api;
 
+import java.io.UnsupportedEncodingException;
+import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Map.Entry;
+
 import org.apache.http.client.methods.HttpDelete;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.methods.HttpPost;
@@ -13,6 +17,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import hudgins.bobby.data.BProp;
+import hudgins.bobby.logging.JLog;
 import jash.api.entity.SProduct;
 import jash.api.entity.SVariant;
 import jash.helpers.Helper;
@@ -31,7 +37,7 @@ public class AdminProducts extends AbstractRequest{
 		
 		this(action, sId, new HashMap<>());
 	}
-
+	
 	@Override
 	public void setHost() {
 		
@@ -39,7 +45,7 @@ public class AdminProducts extends AbstractRequest{
 		
 		if (action == ApiAction.PRODUCTS_GETALL) {
 			
-			q = "?limit=" + Helper.P("productGetAllLimit");
+			q = "?limit=" + BProp.get("productGetAllLimit");
 			
 			@SuppressWarnings("unchecked")
 			Map<String, String> param = (Map<String, String>) parameter;
@@ -56,8 +62,14 @@ public class AdminProducts extends AbstractRequest{
 			if (param.containsKey("publishStatus"))
 				q = q + "&published_status=" + param.get("publishedStatus");
 			
-			if (param.containsKey("title"))
-				q = q + "&title=" + param.get("title");
+			if (param.containsKey("title")) {
+				try {
+					q = q + "&title=" + URLEncoder.encode(param.get("title"), "utf-8");
+				} catch (UnsupportedEncodingException e) {
+					JLog.error("Unable to url encode title");
+					JLog.error(e.getMessage());
+				}
+			}
 		}
 		else if (action == ApiAction.PRODUCT_DELETE) {
 			
@@ -81,6 +93,17 @@ public class AdminProducts extends AbstractRequest{
 			product.put("body_html", shopProd.getBodyHtml());
 			product.put("vendor", shopProd.getVendor());
 			product.put("product_type", shopProd.getProductType());
+			
+			if (shopProd.getMeta().size() > 0) {
+				ArrayNode metafields = product.putArray("metafields");
+				for (Entry<String, String> meta : shopProd.getMeta().entrySet()) {
+					ObjectNode metafield = metafields.addObject();
+					metafield.put("key", meta.getKey());
+					metafield.put("value", meta.getValue());
+					metafield.put("value_type", "string");
+					metafield.put("namespace", "global");
+				}
+			}
 						
 			List<String> variantImages = new ArrayList<>();
 			

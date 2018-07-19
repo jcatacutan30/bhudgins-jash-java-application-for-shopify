@@ -8,11 +8,11 @@ import javax.swing.JLabel;
 import javax.swing.JProgressBar;
 
 import hudgins.bobby.UI.GBC;
+import hudgins.bobby.process.IBProgressMonitor;
 import jash.generation.ProgressMonitor;
-import jash.logging.IStatusProgress;
 import jash.ui.MainUI;
 
-public class StatusProgressBar extends JProgressBar implements IStatusProgress{
+public class StatusProgressBar extends JProgressBar implements IBProgressMonitor{
 
 	private static final long serialVersionUID = 1L;
 	
@@ -43,13 +43,13 @@ public class StatusProgressBar extends JProgressBar implements IStatusProgress{
 		percentage.setBorder(BorderFactory.createEmptyBorder());
 		MainUI.addJComp(parent,  percentage, "progressPercentage", c);
 		
-		updateStatus(1, 1);
+		progressed(1, 1);
 		
 		ProgressMonitor.addListener(this);
 	}
 
 	@Override
-	public synchronized void updateStatus(int value, int total) {
+	public synchronized void progressed(int value, int total) {
 		
 		setMaximum(total);
 		setValue(value);

@@ -5,6 +5,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+
+import hudgins.bobby.data.BProp;
+import hudgins.bobby.data.Database;
 import jash.helpers.Helper;
 
 public class Product {
@@ -26,13 +29,18 @@ public class Product {
 
 	public static List<Product> getAll() {
 
-		String query = "SELECT * FROM cfxb2b_db.products";
+		String query = "SELECT * FROM cfxb2b_db.products WHERE `ProductCode` IN ('HC', 'TP', 'LB')";
 		List<Product> products = new ArrayList<>();
 		
+		Connection con = null;
+		ResultSet rs = null;
+		
 		try {
-			
-			Connection con = Database.connectReader();
-			ResultSet rs = Database.query(con, query);
+
+			String tmp = BProp.get("mainDatabase");
+			String[] mainDB = tmp.split(";");
+			con = Database.connect(mainDB[0], mainDB[1], mainDB[2]);
+			rs = Database.query(con, query);
 			
 			while (rs.next())
 				products.add(new Product(rs.getInt("ProductID"), rs.getString("ProductCode"), rs.getString("Description"), rs.getBoolean("HasStrawberryImage"), rs.getInt("FeatureImageCount")));
@@ -41,6 +49,7 @@ public class Product {
 			
 		} catch (SQLException e) {
 			
+			Database.close(con, rs);
 			Helper.exit(e);
 		}
 		

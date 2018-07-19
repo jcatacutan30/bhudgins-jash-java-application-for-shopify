@@ -7,12 +7,13 @@ import java.util.concurrent.ConcurrentHashMap;
 import javax.swing.table.AbstractTableModel;
 
 import hudgins.bobby.logging.JLog;
+import jash.api.entity.SProduct;
 
 public class SearchResultTableModel extends AbstractTableModel {
 	
 	private static final long serialVersionUID = 3182627046742162276L;
 	
-	private Map<String, SearchResultTableItem> data = new ConcurrentHashMap<>();
+	private Map<String, SProduct> data = new ConcurrentHashMap<>();
 	private Map<String, Boolean> checkedData = new ConcurrentHashMap<>();
 	private static final Object dataLock = new Object();
 
@@ -35,28 +36,32 @@ public class SearchResultTableModel extends AbstractTableModel {
 		}
 	}
 	
-	public void addRecord(SearchResultTableItem itm) {
+	public void addRecord(SProduct itm) {
 		synchronized(dataLock) {
-			data.put(itm.getLabel(), itm);
-			checkedData.put(itm.getLabel(), false);
+			data.put(itm.getParentSku(), itm);
+			checkedData.put(itm.getParentSku(), false);
 		}
+	}
+	
+	public SProduct getProductAt(int row) {
+		return (new ArrayList<SProduct>(data.values())).get(row);
 	}
 
 	@Override
 	public Object getValueAt(int rowIndex, int columnIndex) {
 		
-		SearchResultTableItem dta;
+		SProduct dta;
 		
 		synchronized(dataLock) {
 			
-			dta = (new ArrayList<SearchResultTableItem>(data.values())).get(rowIndex);
+			dta = (new ArrayList<SProduct>(data.values())).get(rowIndex);
 		}
 		
 		switch (columnIndex) {
 		case 0:
-			return checkedData.get(dta.getLabel());
+			return checkedData.get(dta.getParentSku());
 		case 1:
-			return dta.getLabel();
+			return dta.getParentSku();
 		case 2:
 			return dta.getTitle();
 		default:
@@ -106,10 +111,10 @@ public class SearchResultTableModel extends AbstractTableModel {
 		
 		JLog.debug("Value changed to " + (Boolean) aValue); 
 
-		SearchResultTableItem dta;
+		SProduct dta;
 		synchronized(dataLock) {
-			dta = (new ArrayList<SearchResultTableItem>(data.values())).get(rowIndex);
-			checkedData.put(dta.getLabel(), (Boolean) aValue);
+			dta = (new ArrayList<SProduct>(data.values())).get(rowIndex);
+			checkedData.put(dta.getParentSku(), (Boolean) aValue);
 		}
 		
 		fireTableDataChanged();

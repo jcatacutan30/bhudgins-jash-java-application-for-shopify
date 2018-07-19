@@ -17,6 +17,7 @@ public class OptionsPanel extends JPanel {
 		
 		GBC gbc = new GBC(2, 0);
 		gbc.weightx = 1;
+		gbc.gridheight = 2;
 		
 		MainUI.addJComp(parent, this, "optionsPanel", gbc);
 	}

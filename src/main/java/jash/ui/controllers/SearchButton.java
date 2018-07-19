@@ -3,102 +3,90 @@ package jash.ui.controllers;
 import java.awt.Container;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.util.HashMap;
 import java.util.Map;
-
 import javax.swing.JButton;
 
 import hudgins.bobby.UI.GBC;
 import hudgins.bobby.logging.JLog;
-import jash.api.AdminProducts;
-import jash.api.ApiAction;
-import jash.api.RequestListener;
-import jash.api.Response;
+import hudgins.bobby.process.BThread;
+import hudgins.bobby.process.IBProgressMonitor;
 import jash.api.entity.SProduct;
-import jash.helpers.JashException;
-import jash.helpers.JashThreading;
+import jash.logic.ProductsGetter;
 import jash.ui.MainUI;
 import jash.ui.tables.SearchResultTable;
-import jash.ui.tables.SearchResultTableItem;
 
-public class SearchButton extends JButton implements ActionListener, RequestListener {
+public class SearchButton extends JButton implements IBProgressMonitor, ActionListener {
 	
 	private static final long serialVersionUID = 2616972406855328296L;
 
 	public SearchButton(Container parent) {
 		
 		super("Search");
-		addActionListener(this);
-
-		GBC c = new GBC(3, 0);
+		setEnabled(false);
 		
-		MainUI.addJComp(parent, this, "searchButton", c);
+		addActionListener(this);
+		
+		MainUI.addJComp(parent, this, "searchButton", new GBC(1, 0));
 	}
 
+	private void countAll(String query) {
+		
+		IBProgressMonitor ibpm = new IBProgressMonitor() {
+			@Override
+			public void done(Object object) {
+				JLog.info("Total Result: " + object.toString());
+			}
+		};
+
+		ProductsGetter prdget = new ProductsGetter(query, true);
+		prdget.addListener(ibpm);
+		BThread.addCompService(prdget);
+	}
+	
 	@Override
 	public void actionPerformed(ActionEvent e) {
 		
 		setEnabled(false);
 		((SearchTextField) MainUI.getJComp("searchTextField")).setEnabled(false);
 		((ActionComboBox) MainUI.getJComp("actionComboBox")).setEnabled(false);
-		
-		String search = ((SearchTextField) MainUI.getJComp("searchTextField")).getText();
-		JLog.info("Searching for \"" + search + "\". Please wait...");
-
-		Map<String, String> params = new HashMap<>();
-		params.put("title", search);
-		
-		AdminProducts req = new AdminProducts(ApiAction.PRODUCTS_GETALL, 1, params);
-		req.addListener(this);
-		JashThreading.service.submit(req);
-	}
-
-	@Override
-	public void response(Response response) {
 
 		SearchResultTable srt = (SearchResultTable) MainUI.getJComp("searchResultTable");
 		srt.clear();
 		
+		String search = ((SearchTextField) MainUI.getJComp("searchTextField")).getText();
+		JLog.info("Please wait while I search for \"" + search + "\"");
+		
+		countAll(search);
+		
+		ProductsGetter prdget = new ProductsGetter(search);
+		prdget.addListener(this);
+		BThread.addCompService(prdget);
+	}
+
+	@Override
+	public void done(Object object) {
+		
+		SearchResultTable srt = (SearchResultTable) MainUI.getJComp("searchResultTable");
+		
 		@SuppressWarnings("unchecked")
-		Map<String, SProduct> products = (Map<String, SProduct>) response.data.get("products");
+		Map<String, SProduct> products = (Map<String, SProduct>) object;
 		
-		for (SProduct product : products.values()) {
-			JLog.debug(product.getTitle());
-			
-			String sku = "-";
-			
-			if (product.getVariants().size() > 0) {
-				sku = product.getVariants().get(0).getSku();
-				int lastDash = sku.lastIndexOf("-") + 1;
-				sku = sku.substring(0, lastDash);
-			}
-			
-			srt.addRecord(new SearchResultTableItem(product.getId(), sku, product.getTitle()));
-		}
+		for (SProduct product : products.values())
+			srt.addRecord(product);
 		
-		if (products.values().size() == 0)
+		if (products.values().size() == 0) {
+			
 			JLog.info("No Result");
-		else
+		}
+		else {
+
+			srt.fireTableChanged();
 			JLog.info(products.size() + " result");
-		
-		
+		}
+
 		setEnabled(true);
 		((SearchTextField) MainUI.getJComp("searchTextField")).setEnabled(true);
 		((ActionComboBox) MainUI.getJComp("actionComboBox")).setEnabled(true);
-		
-		srt.fireTableChanged();
-	}
-
-	@Override
-	public void statusUpdate(Object object, String status) {
-		
-		JLog.debug(status);
-	}
-
-	@Override
-	public void error(JashException exc, Object parameter) {
-		
-		JLog.error(exc.getMessage());
 	}
 
 }

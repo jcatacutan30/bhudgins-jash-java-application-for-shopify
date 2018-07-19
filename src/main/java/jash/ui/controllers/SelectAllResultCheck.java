@@ -14,8 +14,11 @@ public class SelectAllResultCheck extends JCheckBox {
 	public SelectAllResultCheck(Container parent) {
 		
 		setText("Select All Result");
+		setEnabled(false);
+		
 		GBC gbc = new GBC(1, 0);
 		gbc.weightx = 1;
+		gbc.fill = GBC.VERTICAL;
 		
 		MainUI.addJComp(parent, this, "selectAllResultCheck", gbc);
 	}

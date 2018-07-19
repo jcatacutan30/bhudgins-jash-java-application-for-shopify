@@ -1,23 +1,28 @@
 package jash.ui.tables;
 
+import jash.entity.ShopifyProduct;
+
 public class ListingLogTableData {
 
-	private String label;
-	private int totalVariants;
+	private ShopifyProduct shopProd;
 	
 	private Long productId = 0L;
 	private int revisedVariants = 0;
 	
 	private String remark = "";
 	
-	public ListingLogTableData(String lbl, int variants) {
+	public ListingLogTableData(ShopifyProduct sp) {
 		
-		label = lbl;
-		totalVariants = variants;
+		shopProd = sp;
 	}
 	
 	public synchronized void variantUpdated() {
 		revisedVariants++;
+	}
+	
+	public synchronized void reset() {
+		revisedVariants = 0;
+		productId = 0L;
 	}
 	
 	public void setProductId(long prodId) {
@@ -29,11 +34,11 @@ public class ListingLogTableData {
 	}
 
 	public String getLabel() {
-		return label;
+		return shopProd.getVariantLabel();
 	}
 
 	public int getTotalVariants() {
-		return totalVariants;
+		return shopProd.getVariants().size();
 	}
 
 	public Long getProductId() {
@@ -46,5 +51,9 @@ public class ListingLogTableData {
 
 	public synchronized String getRemark() {
 		return remark;
+	}
+
+	public ShopifyProduct getShopProd() {
+		return shopProd;
 	}
 }

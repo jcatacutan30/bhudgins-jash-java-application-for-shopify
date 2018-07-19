@@ -13,7 +13,9 @@ public class SelectAllCheck extends JCheckBox {
 	public SelectAllCheck(Container parent) {
 		
 		setText("Select All");
-		GBC gbc = new GBC(0, 0);
+		setEnabled(false);
+		
+		GBC gbc = new GBC();
 		
 		MainUI.addJComp(parent, this, "selectAllCheck", gbc);
 	}

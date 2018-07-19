@@ -9,6 +9,7 @@ public class SProduct {
 	private String bodyHtml;
 	private String vendor;
 	private String productType;
+	private String parentSku;
 	private List<SVariant> variants;
 	private List<String> images;
 	
@@ -21,6 +22,20 @@ public class SProduct {
 		productType = p;
 		variants = va;
 		images = imgs;
+		setParentSku();
+	}
+	
+	private void setParentSku() {
+
+		if (variants.size() > 0) {
+			parentSku = variants.get(0).getSku();
+			int lastDash = parentSku.lastIndexOf("-") + 1;
+			parentSku = parentSku.substring(0, lastDash);
+		}
+	}
+	
+	public String getParentSku() {
+		return parentSku;
 	}
 
 	public long getId() {

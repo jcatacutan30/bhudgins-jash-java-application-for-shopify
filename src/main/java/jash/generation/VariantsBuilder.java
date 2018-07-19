@@ -21,16 +21,16 @@ public class VariantsBuilder implements RequestListener, Callable<Object> {
 	private static ConcurrentLinkedQueue<ShopifyVariant> variantQueue = new ConcurrentLinkedQueue<>();
 	private static AtomicBoolean isRunning = new AtomicBoolean(false);
 	
-	private static int maxThreads = 1;
+	private static int maxThreads = 30;
 	
 	public static void addToQueue(ShopifyVariant shopVar) {
 		
 		if (!isRunning.get()) {
 			
+			isRunning.set(true);
+			
 			for (int ctr = 0; ctr < maxThreads; ctr++)
 				JashThreading.service.submit(new VariantsBuilder());
-			
-			isRunning.set(true);
 		}
 		
 		variantQueue.add(shopVar);
@@ -57,11 +57,12 @@ public class VariantsBuilder implements RequestListener, Callable<Object> {
 				 */
 				AdminVariants req = new AdminVariants(shopVar, shopVar.getProduct().getStoreId());
 				req.addListener(this);
-				JashThreading.service.submit(req);
+				req.call();
+				// JashThreading.service.submit(req);
 				
 			} catch (NoSuchElementException e) {
 				
-				Helper.secondSleep(1);
+				Helper.secondSleep(2);
 				continue;
 			}
 		}
@@ -82,8 +83,13 @@ public class VariantsBuilder implements RequestListener, Callable<Object> {
 	@Override
 	public void statusUpdate(Object obj, String status) {
 		
+		if (status.equals("Error processing response")) {
+			// return;
+		}
+		
 		ShopifyVariant shopVar = (ShopifyVariant) obj;
 		ListingLogTable logTable = (ListingLogTable) MainUI.getJComp("listingLogTable");
+			
 		logTable.updateRemarks(shopVar.getProduct().getVariantLabel(), status);
 	}
 
@@ -92,6 +98,10 @@ public class VariantsBuilder implements RequestListener, Callable<Object> {
 
 		JLog.error(exc.getMessage());
 		ProgressMonitor.incrementProgress(1);
+		
+		if (exc.getMessage().equals("Error processing response")) {
+			variantQueue.add((ShopifyVariant) parameter);
+		}
 	}
 
 
