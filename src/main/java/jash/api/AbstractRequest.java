@@ -12,12 +12,16 @@ import java.util.concurrent.Callable;
 import org.apache.http.HttpResponse;
 import org.apache.http.client.ClientProtocolException;
 import org.apache.http.client.HttpClient;
+import org.apache.http.client.config.CookieSpecs;
+import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.HttpPost;
 import org.apache.http.client.methods.HttpPut;
 import org.apache.http.client.methods.HttpUriRequest;
 import org.apache.http.entity.ContentType;
 import org.apache.http.entity.StringEntity;
 import org.apache.http.impl.client.HttpClientBuilder;
+import org.apache.http.impl.client.HttpClients;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -26,6 +30,7 @@ import java.util.List;
 import jash.helpers.Helper;
 import jash.helpers.JashException;
 import hudgins.bobby.logging.JLog;
+import hudgins.bobby.process.BThread;
 
 public abstract class AbstractRequest implements Callable<Object>{
 	
@@ -94,7 +99,7 @@ public abstract class AbstractRequest implements Callable<Object>{
 				if (!errorNode.isMissingNode()) {
 					
 					setStatus(errorNode.asText() + ". Retrying...");
-					Helper.secondSleep(1);
+					BThread.sleepSeconds(1);
 					continue;
 				}
 
@@ -158,7 +163,11 @@ public abstract class AbstractRequest implements Callable<Object>{
 		}
 
 		
-		HttpClient httpClient = httpClientBuilder.build();
+		// HttpClient httpClient = httpClientBuilder.build();
+		HttpClient httpClient = HttpClients.custom()
+		        .setDefaultRequestConfig(RequestConfig.custom()
+		            .setCookieSpec(CookieSpecs.STANDARD).build())
+		        .build();
 		
 		
 		HttpResponse httpResponse = null;
@@ -174,7 +183,7 @@ public abstract class AbstractRequest implements Callable<Object>{
 			} catch (IOException e) {
 
 				setStatus("Retry after 3s");
-				Helper.secondSleep(3);
+				BThread.sleepSeconds(3);
 			}
 		}
 
@@ -203,7 +212,7 @@ public abstract class AbstractRequest implements Callable<Object>{
 			
 			if (e.getMessage().equals("Server: Something went wrong")) {
 				
-				Helper.millisecondSleep(100);
+				BThread.sleepMilliseconds(100);
 				startRequest();
 				return;
 			}

@@ -43,7 +43,7 @@ public class StatusProgressBar extends JProgressBar implements IBProgressMonitor
 		percentage.setBorder(BorderFactory.createEmptyBorder());
 		MainUI.addJComp(parent,  percentage, "progressPercentage", c);
 		
-		progressed(1, 1);
+		progressed(0, 1);
 		
 		ProgressMonitor.addListener(this);
 	}

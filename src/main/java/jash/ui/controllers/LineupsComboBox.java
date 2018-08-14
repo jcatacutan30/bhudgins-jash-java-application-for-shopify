@@ -27,7 +27,7 @@ public class LineupsComboBox extends JComboBox<Lineup> implements ActionListener
 		
 		MainUI.addJComp(parent, this, "lineupsComboBox", new GBC(1, 1));
 		
-		actionPerformed(new ActionEvent(this, 0, "Empty"));
+		actionPerformed(new ActionEvent(this, ActionEvent.ACTION_FIRST, "Empty"));
 	}
 	
 	@Override

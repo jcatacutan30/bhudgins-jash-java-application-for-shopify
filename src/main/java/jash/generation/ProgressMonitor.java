@@ -6,8 +6,8 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import hudgins.bobby.process.BThread;
 import hudgins.bobby.process.IBProgressMonitor;
-import jash.helpers.Helper;
 import jash.helpers.JashThreading;
 
 public class ProgressMonitor implements Callable<Object> {
@@ -25,7 +25,7 @@ public class ProgressMonitor implements Callable<Object> {
 		if (isRunning.get() == true)
 			isDone.set(true);
 		
-		Helper.secondSleep(3);
+		BThread.sleepSeconds(3);
 		
 		isDone.set(false);
 		progress.set(0);
@@ -47,7 +47,7 @@ public class ProgressMonitor implements Callable<Object> {
 			
 			if (progress.get() == total.get()) {
 				
-				Helper.secondSleep(2);
+				BThread.sleepSeconds(2);
 				if (progress.get() == total.get()) {
 					isDone.set(true);
 				}

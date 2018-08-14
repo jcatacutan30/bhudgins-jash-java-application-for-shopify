@@ -29,7 +29,7 @@ public class Product {
 
 	public static List<Product> getAll() {
 
-		String query = "SELECT * FROM cfxb2b_db.products WHERE `ProductCode` IN ('HC', 'TP', 'LB')";
+		String query = "SELECT * FROM cfxb2b_db.products";
 		List<Product> products = new ArrayList<>();
 		
 		Connection con = null;

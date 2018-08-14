@@ -9,10 +9,10 @@ import jash.api.AdminVariants;
 import jash.api.RequestListener;
 import jash.api.Response;
 import jash.entity.ShopifyVariant;
-import jash.helpers.Helper;
 import jash.helpers.JashException;
 import jash.helpers.JashThreading;
 import hudgins.bobby.logging.JLog;
+import hudgins.bobby.process.BThread;
 import jash.ui.MainUI;
 import jash.ui.tables.ListingLogTable;
 
@@ -23,7 +23,7 @@ public class VariantsBuilder implements RequestListener, Callable<Object> {
 	
 	private static int maxThreads = 30;
 	
-	public static void addToQueue(ShopifyVariant shopVar) {
+	public static synchronized void addToQueue(ShopifyVariant shopVar) {
 		
 		if (!isRunning.get()) {
 			
@@ -41,29 +41,26 @@ public class VariantsBuilder implements RequestListener, Callable<Object> {
 
 		while (!ProgressMonitor.isDone()) {
 			
-			/*
-			 *  Check if queue is not empty
-			 *  
-			 */
 			ShopifyVariant shopVar = null;
+			try {
+				shopVar = variantQueue.remove();
+			} catch (NoSuchElementException e) {
+				BThread.sleepSeconds(1);
+				continue;
+			}
 			
+				
 			try {
 				
-				shopVar = variantQueue.remove();
-
-				/*
-				 *  Variant update
-				 *  
-				 */
 				AdminVariants req = new AdminVariants(shopVar, shopVar.getProduct().getStoreId());
 				req.addListener(this);
 				req.call();
-				// JashThreading.service.submit(req);
-				
-			} catch (NoSuchElementException e) {
-				
-				Helper.secondSleep(2);
-				continue;
+
+			} catch (Exception e) {
+
+				ListingLogTable logTable = (ListingLogTable) MainUI.getJComp("listingLogTable");
+				logTable.updateRemarks(shopVar.getProduct().getVariantLabel(), "Error - " + e.getMessage());
+				JLog.printStackTrace(e);
 			}
 		}
 		

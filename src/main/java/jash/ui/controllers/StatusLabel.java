@@ -47,9 +47,8 @@ public class StatusLabel extends JLabel implements IJLog{
 
 	@Override
 	public synchronized void receiveLog(String log) {
-
-		JLabel text = (JLabel) MainUI.getJComp("statusLabel");
-		text.setText(log);
+		
+		setText(log);
 	}
 
 }

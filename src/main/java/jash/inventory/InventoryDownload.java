@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import jash.api.entity.SProduct;
@@ -21,13 +22,10 @@ public class InventoryDownload implements IBProgressMonitor, Callable<Object> {
 
 	private int currentPage;
 	private int totalPages = 0;
+	
 	private AtomicBoolean isDone = new AtomicBoolean();
 	
 	private List<IBProgressMonitor> listeners = new ArrayList<>();
-	
-	public InventoryDownload() {
-		
-	}
 	
 	public InventoryDownload(int startPage) {
 		currentPage = startPage;
@@ -38,8 +36,24 @@ public class InventoryDownload implements IBProgressMonitor, Callable<Object> {
 		listeners.add(ibpm);
 	}
 	
-	public void setTotalCount(int total) {
-		totalPages = total;
+	private void setTotalCount() {
+		
+		ProductsGetter pg = new ProductsGetter("", true);
+		pg.addListener(new IBProgressMonitor() {
+			@Override
+			public void done(Object object) {
+				double tmpPageCount = Integer.parseInt(object.toString()) / Integer.parseInt(BProp.get("productGetAllLimit"));
+				totalPages = (int) Math.ceil(tmpPageCount);
+			}
+		});
+		Future<Object> ftr = BThread.addExecService(pg);
+		
+		try {
+			ftr.get();
+		} catch (Exception exc) {
+			JLog.error("Unable to get total inventory count");
+			JLog.printStackTrace(exc);
+		}
 	}
 	
 	@Override
@@ -102,19 +116,20 @@ public class InventoryDownload implements IBProgressMonitor, Callable<Object> {
 				l.progressed(currentPage, totalPages);
 		}
 		
-		if (products.size() == 0) {
-			
-			isDone.set(true);
-		}
-		
-		else if (products.size() == 250) {
+		if (currentPage <= totalPages) {
 			
 			currentPage++;
 			request();
 		}
+		else {
+			isDone.set(true);
+		}
 	}
 	
 	public Object call() {
+
+		JLog.info("Fetching total inventory");
+		setTotalCount();
 		
 		JLog.info("Downloading Inventory");
 		

@@ -43,6 +43,10 @@ dependencies {
 
 mainClassName = "jash.Jash"
 
+run {
+    args = ["/Users/bobby/ShopMan/"]
+}
+
 jar {
     manifest {
         attributes("Author": "Bobby Hudgins",

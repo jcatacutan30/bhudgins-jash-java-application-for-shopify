@@ -7,6 +7,7 @@ import javax.swing.JPanel;
 import hudgins.bobby.UI.GBC;
 import jash.ui.MainUI;
 import jash.ui.controllers.BrandsComboBox;
+import jash.ui.controllers.DevicesComboBox;
 import jash.ui.controllers.GenerateButton;
 import jash.ui.controllers.LineupsComboBox;
 import jash.ui.controllers.ProductsComboBox;
@@ -20,6 +21,7 @@ public class ListingOptionsPanel extends JPanel{
 		setLayout(new GridBagLayout());
 		
 		new ProductsComboBox(this);
+		new DevicesComboBox(this);
 		new BrandsComboBox(this);
 		new LineupsComboBox(this);
 		new GenerateButton(this);

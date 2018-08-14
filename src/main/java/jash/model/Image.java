@@ -8,6 +8,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import hudgins.bobby.data.BProp;
 import jash.helpers.Helper;
 import jash.helpers.JashException;
 
@@ -19,7 +20,7 @@ public class Image extends Helper{
 	public Image(String lineupCode, String designCode, String productCode,
 			String colorCode, String unitCode, String brandCode, String staticUnitCode, String mainUnitCode) {
 		
-		Main = P("imageURLStart") + lineupCode + "_" + designCode
+		Main = BProp.get("imageURLStart") + lineupCode + "_" + designCode
 				+ "_" + productCode + "-" + colorCode + "-" + unitCode + "-1.jpg";
 		
 		Features = new ArrayList<>();
@@ -29,7 +30,7 @@ public class Image extends Helper{
 		
 		try {
 
-			productImages = mapper.readTree(P("productImages"));
+			productImages = mapper.readTree(BProp.get("productImages"));
 			
 		} catch (JsonProcessingException e) {
 			
@@ -49,14 +50,14 @@ public class Image extends Helper{
 		JsonNode imageConfig = products.get(productCode);
 		
 		if (imageConfig.get("Strawberry").asBoolean()) {
-			Features.add(P("imageURLStart") + lineupCode + "_" + designCode
+			Features.add(BProp.get("imageURLStart") + lineupCode + "_" + designCode
 					+ "_" + productCode + "-" + colorCode + "-" + mainUnitCode + "-2-EN.jpg");
 		}
 		
 		int fpCount = imageConfig.get("Features").asInt();
 		if (fpCount > 0) {
 			for (int ctr = 1; ctr <= fpCount; ctr++) {
-				Features.add(P("featureImageURLStart") + brandCode.toLowerCase() + "_"
+				Features.add(BProp.get("featureImageURLStart") + brandCode.toLowerCase() + "_"
 						+ productCode + "-" + colorCode + "-" + staticUnitCode + "-" + ctr + "-EN.jpg");
 			}
 		}

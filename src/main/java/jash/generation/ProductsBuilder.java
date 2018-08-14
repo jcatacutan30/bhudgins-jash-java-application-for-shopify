@@ -1,9 +1,6 @@
 package jash.generation;
 
-// import java.text.DateFormat;
-// import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-// import java.util.Date;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.concurrent.Callable;
@@ -18,11 +15,10 @@ import jash.api.RequestListener;
 import jash.api.Response;
 import jash.entity.ShopifyProduct;
 import jash.entity.ShopifyVariant;
-import jash.helpers.Helper;
-// import jash.helpers.Helper;
 import jash.helpers.JashException;
 import jash.helpers.JashThreading;
 import hudgins.bobby.logging.JLog;
+import hudgins.bobby.process.BThread;
 import jash.ui.MainUI;
 import jash.ui.tables.ListingLogTable;
 
@@ -73,11 +69,6 @@ public class ProductsBuilder implements RequestListener, Callable<Object> {
 		
 		while (!ProgressMonitor.isDone()) {
 			
-			// DateFormat df = new SimpleDateFormat("dd/MM/yy HH:mm:ss");
-			// Date dateobj = new Date();
-			
-			// JLog.debug("ProductBuilder running... " + df.format(dateobj));
-			
 			/*
 			 *  Check if queue is not empty
 			 *  
@@ -87,6 +78,15 @@ public class ProductsBuilder implements RequestListener, Callable<Object> {
 			try {
 				
 				shopProd = prodQueue.remove();
+				
+			} catch (NoSuchElementException e) {
+				
+				BThread.sleepSeconds(1);
+				continue;
+			}
+			
+			
+			try {
 
 				String retry = "";
 				if (shopProd.getRetries() > 0)
@@ -97,12 +97,12 @@ public class ProductsBuilder implements RequestListener, Callable<Object> {
 				AdminProducts req = new AdminProducts(ApiAction.PRODUCTS_CREATE, shopProd.getStoreId(), shopProd);
 				req.addListener(this);
 				req.call();
-				// JashThreading.service.submit(req);
-				// Helper.secondSleep(1);
+				BThread.sleepSeconds(1);
 				
-			} catch (NoSuchElementException e) {
+			} catch (Exception e) {
 				
-				Helper.secondSleep(2);
+				logTable.updateRemarks(shopProd.getVariantLabel(), "Error - " + e.getMessage());
+				JLog.printStackTrace(e);
 				continue;
 			}
 		}
@@ -117,24 +117,16 @@ public class ProductsBuilder implements RequestListener, Callable<Object> {
 		ListingLogTable logTable = (ListingLogTable) MainUI.getJComp("listingLogTable");
 		ShopifyProduct shopProd = (ShopifyProduct) response.data.get("parameter");
 
-		// logTable.updateRemarks(shopProd.getVariantLabel(), "Response received");
 		
 		@SuppressWarnings("unchecked")
 		List<String> errors = (ArrayList<String>) response.data.get("errors");
-
-
-		// logTable.updateRemarks(shopProd.getVariantLabel(), "Errors fetched: " + errors.size());
 		
 		if (errors.size() > 0) {
 
-			// logTable.updateRemarks(shopProd.getVariantLabel(), "Error, Deleting");
 			AdminProducts req = new AdminProducts(ApiAction.PRODUCT_DELETE, shopProd.getStoreId(), shopProd.getProductId());
 			req.call();
-			// logTable.updateRemarks(shopProd.getVariantLabel(), "Error, Deleted");
-			// JashThreading.service.submit(req);
 			
 			if (errors.contains("Incomplete images")) {
-				// logTable.updateRemarks(shopProd.getVariantLabel(), "Error, Incomplete Images");
 				
 				ProgressMonitor.incrementProgress((5 + shopProd.getVariants().size()));
 				List<String> missingImages = Image.check(shopProd);
@@ -158,12 +150,9 @@ public class ProductsBuilder implements RequestListener, Callable<Object> {
 					for (ShopifyVariant shopVar : shopProd.getVariants())
 						allImages.add(shopVar.getImageUrl());
 					
-					// JLog.debug("Unable to load some image/s");
-					// for (String uri : allImages)
-					//	JLog.debug(uri);
 					
-					logTable.updateRemarks(shopProd.getVariantLabel(), "Retrying. Shopify's unable to load some image/s. " + Joiner.on(",").join(allImages));
-					// Helper.secondSleep(1);
+					logTable.updateRemarks(shopProd.getVariantLabel(),
+							"Retrying. Shopify's unable to load some image/s. " + Joiner.on(",").join(allImages));
 					
 					addToQueue(shopProd);
 				}

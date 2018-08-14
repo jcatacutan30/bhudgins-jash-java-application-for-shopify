@@ -11,8 +11,8 @@ import java.util.function.IntUnaryOperator;
 
 import hudgins.bobby.data.BProp;
 import hudgins.bobby.data.Database;
+import hudgins.bobby.process.BThread;
 import jash.Jash;
-import jash.helpers.Helper;
 import jash.helpers.JashThreading;
 import jash.model.KeySet;
 
@@ -58,7 +58,7 @@ public class Key implements Callable<Object>{
 						aKey = k;
 				}
 				
-				Helper.millisecondSleep(200);
+				BThread.sleepMilliseconds(200);
 			}
 		}
 		
@@ -75,7 +75,7 @@ public class Key implements Callable<Object>{
 			
 			bucket.getAndUpdate(iuo);
 			// JLog.debug(getId() + " - " + getAvailableThrottle());
-			Helper.millisecondSleep(1100);
+			BThread.sleepMilliseconds(1100);
 		}
 	}
 	
@@ -148,7 +148,7 @@ public class Key implements Callable<Object>{
 	
 	public static void loadKeys() throws SQLException {
 		
-		String query = Helper.P("keysQuery").replace("___token_set_id___", Integer.toString(KeySet.activeKeyset.getId()));
+		String query = BProp.get("keysQuery").replace("___token_set_id___", Integer.toString(KeySet.activeKeyset.getId()));
 		
 		String tmp = BProp.get("mainDatabase");
 		String[] mainDB = tmp.split(";");

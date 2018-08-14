@@ -20,7 +20,7 @@ import jash.helpers.JashException;
 public class ProductsGetter implements Callable<Object>, RequestListener {
 
 	private String q;
-	private Boolean ca = false;
+	private Boolean countAll = false;
 	
 	private Map<String, SProduct> products = new HashMap<>();
 	private int count = 0;
@@ -38,10 +38,10 @@ public class ProductsGetter implements Callable<Object>, RequestListener {
 		this(query, 1);
 	}
 	
-	public ProductsGetter(String query, Boolean countAll) {
+	public ProductsGetter(String query, Boolean countInventory) {
 		
 		this(query);
-		ca = countAll;
+		countAll = countInventory;
 	}
 	
 	public ProductsGetter(String query, int page) {
@@ -85,7 +85,7 @@ public class ProductsGetter implements Callable<Object>, RequestListener {
 			BThread.sleepMilliseconds(500);
 		
 		for (IBProgressMonitor l : listeners) {
-			if (ca)
+			if (countAll)
 				l.done(count);
 			else
 				l.done(products);
@@ -100,7 +100,7 @@ public class ProductsGetter implements Callable<Object>, RequestListener {
 		
 		products = (Map<String, SProduct>) response.data.get("products");
 		
-		if (!ca) {
+		if (!countAll) {
 			
 			isDone.set(true);
 		}
