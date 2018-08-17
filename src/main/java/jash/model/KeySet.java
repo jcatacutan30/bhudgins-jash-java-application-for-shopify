@@ -13,20 +13,24 @@ public class KeySet extends Helper{
 	
 	private int id;
 	private String name;
-	private String url;
 	private int country;
+	private Store store;
 	
 	public static KeySet activeKeyset;
 	
-	public KeySet(int i, String n, String u, int c) {
+	public KeySet(int i, String n, String u, int c, int sid) {
 		id = i;
 		name = n;
-		url = u;
 		country = c;
+		store = Store.getById(sid);
 	}
 	
 	public int getId() {
 		return id;
+	}
+	
+	public int getStoreId() {
+		return store.getId();
 	}
 	
 	public int getCountryId() {
@@ -34,11 +38,11 @@ public class KeySet extends Helper{
 	}
 	
 	public String getName() {
-		return name;
+		return store.getDescription() + " - " + name;
 	}
 	
-	public String getStoreURL() {
-		return url;
+	public Store getStore() {
+		return store;
 	}
 	
 	public String toString() {
@@ -49,7 +53,14 @@ public class KeySet extends Helper{
 		
 		List<KeySet> keySets = new ArrayList<>();
 		
-		String query = "SELECT * FROM shopify.api_token_sets";
+		String query = "SELECT" + 
+					" sats.TokenSetID," + 
+					" sats.Name," + 
+					" ss.URL," + 
+					" ss.CountryID," +
+					" ss.StoreID" +
+				" FROM shopify.api_token_sets AS sats" + 
+				" LEFT JOIN shopify.stores AS ss USING (StoreID)";
 
 		String tmp = BProp.get("mainDatabase");
 		String[] mainDB = tmp.split(";");
@@ -62,8 +73,9 @@ public class KeySet extends Helper{
 				new KeySet(
 					rInt("TokenSetID"),
 					rStr("Name"),
-					rStr("StoreURL"),
-					rInt("CountryID")
+					rStr("URL"),
+					rInt("CountryID"),
+					rInt("StoreID")
 				)
 			);
 		}

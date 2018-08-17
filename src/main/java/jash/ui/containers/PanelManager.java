@@ -2,11 +2,13 @@ package jash.ui.containers;
 
 import jash.ui.MainUI;
 import jash.ui.tables.ListingLogTable;
+import jash.ui.tables.RevisionResultTable;
 import jash.ui.tables.SearchResultTable;
 
 public class PanelManager {
 	
 	public static final String PANEL_LISTING = "Listing";
+	public static final String PANEL_REVISION = "Revision";
 	public static final String PANEL_SEARCH = "Search";
 	public static final String PANEL_OTHERS = "Others";
 
@@ -14,6 +16,9 @@ public class PanelManager {
 		
 		if (panel.equals(PANEL_LISTING))
 			toggleListing(true);
+		
+		else if (panel.equals(PANEL_REVISION))
+			toggleRevision(true);
 		
 		else if (panel.equals(PANEL_SEARCH))
 			toggleSearch(true);
@@ -27,22 +32,37 @@ public class PanelManager {
 		if (show) {
 			
 			toggleSearch(false);
+			toggleRevision(false);
 			toggleOthers(false);
 			
-			new ListingOptionsPanel(MainUI.getJComp("optionsPanel"));
+			new ListingOptionsPanel(MainUI.getJComp("controlPanel"));
 			new ListingLogTable(MainUI.getJComp("logPanel"));
+			
+			return;
 		}
-		else {
 
-			if (MainUI.jCompExist("listingOptionsPanel"))
-				MainUI.remove("listingOptionsPanel");
-
-			if (MainUI.jCompExist("listingPanel"))
-				MainUI.remove("listingLogTable");
-
-			if (MainUI.jCompExist("listingLogTableScroller"))
-				MainUI.remove("listingLogTableScroller");
+		MainUI.removeIfExisting("listingOptionsPanel");
+		MainUI.removeIfExisting("listingLogTable");
+		MainUI.removeIfExisting("listingLogTableScroller");
+	}
+	
+	private static void toggleRevision(Boolean show) {
+		
+		if (show) {
+			
+			toggleListing(false);
+			toggleSearch(false);
+			toggleOthers(false);
+			
+			new RevisionOptionsPanel(MainUI.getJComp("controlPanel"));
+			new RevisionResultTable(MainUI.getJComp("logPanel"));
+			
+			return;
 		}
+		
+		MainUI.removeIfExisting("revisionOptionsPanel");
+		MainUI.removeIfExisting("revisionResultTable");
+		MainUI.removeIfExisting("revisionResultTableScroller");
 	}
 
 	private static void toggleSearch(Boolean show) {
@@ -50,25 +70,19 @@ public class PanelManager {
 		if (show) {
 			
 			toggleListing(false);
+			toggleRevision(false);
 			toggleOthers(false);
 			
-			new SearchOptionsPanel(MainUI.getJComp("optionsPanel"));
+			new SearchOptionsPanel(MainUI.getJComp("controlPanel"));
 			new SearchResultTable(MainUI.getJComp("logPanel"));
-		}
-		else {
 			
-			if (MainUI.jCompExist("searchPanel"))
-				MainUI.remove("searchPanel");
-
-			if (MainUI.jCompExist("searchResultTable"))
-				MainUI.remove("searchResultTable");
-			
-			if (MainUI.jCompExist("searchResultTableScroller"))
-				MainUI.remove("searchResultTableScroller");
-
-			if (MainUI.jCompExist("searchOptionsPanel"))
-				MainUI.remove("searchOptionsPanel");
+			return;
 		}
+		
+		MainUI.removeIfExisting("searchPanel");
+		MainUI.removeIfExisting("searchResultTable");
+		MainUI.removeIfExisting("searchResultTableScroller");
+		MainUI.removeIfExisting("searchOptionsPanel");
 	}
 	
 	private static void toggleOthers(Boolean show) {
@@ -76,14 +90,14 @@ public class PanelManager {
 		if (show) {
 			
 			toggleListing(false);
+			toggleRevision(false);
 			toggleSearch(false);
 			
-			new OthersPanel(MainUI.getJComp("optionsPanel"));
+			new OthersPanel(MainUI.getJComp("controlPanel"));
+			
+			return;
 		}
-		else {
 
-			if (MainUI.jCompExist("othersPanel"))
-				MainUI.remove("othersPanel");
-		}
+		MainUI.removeIfExisting("othersPanel");
 	}
 }

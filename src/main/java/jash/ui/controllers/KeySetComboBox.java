@@ -35,8 +35,8 @@ public class KeySetComboBox extends JComboBox<KeySet> {
 	
 	private void loadKeySets() throws SQLException {
 		
-		setPrototypeDisplayValue(new KeySet(0, "Api Token 99", "http://www.bobby.hudgins.com/", 1));
-
+		setPrototypeDisplayValue(new KeySet(0, "Api Token 99", "http://www.bobby.hudgins.com/", 1, 0));		
+		
 		List<KeySet> keySets = KeySet.getAll();
 		
 		for (KeySet keySet : keySets) {

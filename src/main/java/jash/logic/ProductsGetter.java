@@ -8,6 +8,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import hudgins.bobby.data.BProp;
+import hudgins.bobby.logging.JLog;
 import hudgins.bobby.process.BThread;
 import hudgins.bobby.process.IBProgressMonitor;
 import jash.api.AdminProducts;
@@ -71,6 +72,7 @@ public class ProductsGetter implements Callable<Object>, RequestListener {
 		params.put("title", q);
 		params.put("page", Integer.toString(currentPage));
 		
+		JLog.debug("Fetching products \"" + q + "\" at page " + currentPage);
 		AdminProducts req = new AdminProducts(ApiAction.PRODUCTS_GETALL, 1, params);
 		req.addListener(this);
 		BThread.addExecService(req);

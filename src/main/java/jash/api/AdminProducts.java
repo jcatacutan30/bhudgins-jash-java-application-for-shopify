@@ -221,6 +221,7 @@ public class AdminProducts extends AbstractRequest{
 					JsonNode vNode = vElements.next();
 					
 					variants.add(new SVariant(
+							vNode.path("id").asLong(),
 							vNode.path("title").asText(),
 							vNode.path("price").asDouble(),
 							vNode.path("sku").asText(),
@@ -244,6 +245,7 @@ public class AdminProducts extends AbstractRequest{
 					prod.path("body_html").asText(),
 					prod.path("vendor").asText(),
 					prod.path("product_type").asText(),
+					prod.path("handle").asText(),
 					variants, images);
 								
 				@SuppressWarnings("unchecked")

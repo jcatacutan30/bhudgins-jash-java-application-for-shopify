@@ -6,9 +6,7 @@ import java.awt.GridBagLayout;
 
 import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
-import jash.ui.MainUI;
-import jash.ui.controllers.ActionComboBox;
-import jash.ui.controllers.KeySetComboBox; 
+import jash.ui.MainUI; 
 
 public class ControlPanel extends JPanel {
 	
@@ -19,9 +17,9 @@ public class ControlPanel extends JPanel {
 		setLayout(new GridBagLayout());
 		setBorder(new EmptyBorder(5, 5, 5, 5));
 		
-		new ActionComboBox(this);
-		new KeySetComboBox(this);
-		new OptionsPanel(this);
+		// new ActionComboBox(this);
+		// new KeySetComboBox(this);
+		// new OptionsPanel(this);
 		
 		MainUI.addJComp(parent, this, "controlPanel", BorderLayout.NORTH);
 

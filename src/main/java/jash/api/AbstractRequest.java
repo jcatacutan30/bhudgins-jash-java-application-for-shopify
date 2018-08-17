@@ -82,55 +82,46 @@ public abstract class AbstractRequest implements Callable<Object>{
 	
 	public Object call() {
 		
-		try {
+		setHost();
+		setJsonData();
+		
+		while (true) {
 
-			setHost();
-			setJsonData();
-			
-			while (true) {
-
+			try {
 				startRequest();
-				
-
-				// setStatus("Checking errors");
-				
-				JsonNode root = response.getJsonNode();
-				JsonNode errorNode = root.path("errors");
-				if (!errorNode.isMissingNode()) {
-					
-					setStatus(errorNode.asText() + ". Retrying...");
-					BThread.sleepSeconds(1);
-					continue;
-				}
-
-				// setStatus("Call Loop Done");
-				break;
-			}
-
-			// setStatus("Setting response");
-			setResponse(response);
-
-			// setStatus("Returning response to listeners");
-			for (RequestListener listener : listeners)
-				listener.response(response);
-			// setStatus("Response returned to listeners");
-			
-		} catch (IOException | JashException | SQLException e) {
-			
-
-			// setStatus("Json error: " + e.getMessage());
-			// JLog.debug(response.getResponseString());
-			
-			e.printStackTrace();
-			
-			for (RequestListener l : listeners) {
-				l.statusUpdate(parameter, "Error processing response: " + response.getResponseString());
-				l.error(new JashException("Error processing response: " + response.getResponseString(), e), parameter);
+			} catch (Exception exc) {
+				JLog.error(exc.getMessage());
+				JLog.printStackTrace(exc);
+				setStatus(exc.getMessage() + " Retrying...");
+				BThread.sleepSeconds(1);
+				continue;
 			}
 			
+
+			JsonNode root = response.getJsonNode();
+			JsonNode errorNode = root.path("errors");
+			if (!errorNode.isMissingNode()) {
+				setStatus(errorNode.asText() + ". Retrying...");
+				BThread.sleepSeconds(1);
+				continue;
+			}
+
+			try {
+				setResponse(response);
+			} catch (Exception exc) {
+				JLog.error(exc.getMessage());
+				JLog.printStackTrace(exc);
+				setStatus(exc.getMessage() + " Retrying...");
+				BThread.sleepSeconds(1);
+				continue;
+			}
+
+			break;
 		}
 
-		// setStatus("AbstractRequest call end");
+		for (RequestListener listener : listeners)
+			listener.response(response);
+			
 		return null;
 	}
 	
@@ -186,8 +177,6 @@ public abstract class AbstractRequest implements Callable<Object>{
 				BThread.sleepSeconds(3);
 			}
 		}
-
-		// setStatus("Parsing response");
 		
 		BufferedReader rd = new BufferedReader(
 	        new InputStreamReader(httpResponse.getEntity().getContent()));

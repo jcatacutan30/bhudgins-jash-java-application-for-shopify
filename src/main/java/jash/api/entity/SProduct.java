@@ -10,16 +10,18 @@ public class SProduct {
 	private String vendor;
 	private String productType;
 	private String parentSku;
+	private String handle;
 	private List<SVariant> variants;
 	private List<String> images;
 	
-	public SProduct(long i, String t, String b, String v, String p, List<SVariant> va, List<String> imgs) {
+	public SProduct(long i, String t, String b, String v, String p, String h, List<SVariant> va, List<String> imgs) {
 		
 		id = i;
 		title = t;
 		bodyHtml = b;
 		vendor = v;
 		productType = p;
+		handle = h;
 		variants = va;
 		images = imgs;
 		setParentSku();
@@ -40,6 +42,10 @@ public class SProduct {
 
 	public long getId() {
 		return id;
+	}
+	
+	public String getHandle() {
+		return handle;
 	}
 
 	public String getTitle() {

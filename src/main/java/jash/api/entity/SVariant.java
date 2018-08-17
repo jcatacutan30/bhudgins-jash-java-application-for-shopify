@@ -2,14 +2,16 @@ package jash.api.entity;
 
 public class SVariant {
 
+	private long id;
 	private String name;
 	private double price;
 	private String sku;
 	private String imageUrl;
 	private long imageId;
 	
-	public SVariant(String nme, double prc, String label, String url) {
+	public SVariant(long i, String nme, double prc, String label, String url) {
 		
+		id = i;
 		name = nme;
 		price = prc;
 		sku = label;
@@ -18,6 +20,10 @@ public class SVariant {
 	
 	public void setImageId(long imgId) {
 		imageId = imgId;
+	}
+	
+	public long getId() {
+		return id;
 	}
 
 	public String getName() {
