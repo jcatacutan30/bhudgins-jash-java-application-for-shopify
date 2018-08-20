@@ -33,7 +33,7 @@ public class GenerateButton extends JButton implements ActionListener, ProcessLi
 		super("Generate");
 		addActionListener(this);
 
-		GBC c = new GBC(2, 0);
+		GBC c = new GBC(2, 1);
 		c.anchor = GBC.EAST;
 		c.weightx = 1;
 		c.fill = GBC.NONE;

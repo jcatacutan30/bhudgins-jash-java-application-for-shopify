@@ -2,13 +2,20 @@ package jash.ui;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.swing.ButtonGroup;
+import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JRadioButtonMenuItem;
 
+import hudgins.bobby.logging.JLog;
+import jash.model.KeySet;
+import jash.model.Store;
 import jash.ui.containers.PanelManager;
 
 public class MainMenu extends JMenuBar {
@@ -79,5 +86,31 @@ public class MainMenu extends JMenuBar {
 
 		JMenu menu = new JMenu("Token");
 		add(menu);
+		
+		List<KeySet> keySets = new ArrayList<>();
+		
+		try {
+			keySets = KeySet.getAll();
+		} catch (SQLException exc) {
+			JLog.error(exc.getMessage());
+			JLog.printStackTrace(exc);
+		}
+		
+		
+		ButtonGroup group = new ButtonGroup();
+		
+		for (Store str : Store.getAll()) {
+			
+			JMenu itm = new JMenu(str.getDescription());
+			menu.add(itm);
+			
+			for (KeySet ks : keySets) {
+				if (str.getId() == ks.getStore().getId()) {
+					JRadioButtonMenuItem smenu = new JRadioButtonMenuItem(ks.getName());
+					group.add(smenu);
+					itm.add(smenu);
+				}
+			}
+		}
 	}
 }
