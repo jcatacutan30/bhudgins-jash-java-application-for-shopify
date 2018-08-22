@@ -1,2 +1,2 @@
 include ':HudginsBobby'
-project(':HudginsBobby').projectDir = new File("../HudginsBobby")
+project(':HudginsBobby').projectDir = new File("..\\HudginsBobby")
