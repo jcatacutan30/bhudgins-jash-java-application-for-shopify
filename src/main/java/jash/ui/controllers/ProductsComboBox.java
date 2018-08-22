@@ -19,9 +19,7 @@ public class ProductsComboBox extends JComboBox<Product>{
 			addItem(prod);
 		
 		GBC gbc = new GBC();
-		gbc.weightx = 1;
 		gbc.fill = GBC.VERTICAL;
-		gbc.anchor = GBC.EAST;
 		
 		MainUI.addJComp(parent, this, "productComboBox", gbc);
 	}
