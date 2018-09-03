@@ -3,7 +3,9 @@ package jash.model;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import hudgins.bobby.data.BProp;
 import hudgins.bobby.data.Database;
@@ -16,7 +18,8 @@ public class KeySet extends Helper{
 	private int country;
 	private Store store;
 	
-	public static KeySet activeKeyset;
+	private static Map<Integer, KeySet> keySets = new HashMap<>();
+	private static int activeKeysetId;
 	
 	public KeySet(int i, String n, String u, int c, int sid) {
 		id = i;
@@ -49,9 +52,20 @@ public class KeySet extends Helper{
 		return getName();
 	}
 	
+	public static void setActiveKeySet(int id) {
+		
+		if (keySets.containsKey(id))
+			activeKeysetId = id;
+	}
+	
+	public static KeySet getActiveKeySet() {
+		
+		return keySets.get(activeKeysetId);
+	}
+	
 	public static List<KeySet> getAll() throws SQLException {
 		
-		List<KeySet> keySets = new ArrayList<>();
+		keySets.clear();
 		
 		String query = "SELECT" + 
 					" sats.TokenSetID," + 
@@ -69,7 +83,8 @@ public class KeySet extends Helper{
 		rs = Database.query(con, query);
 		
 		while (rNext()) {
-			keySets.add(
+			keySets.put(
+				rInt("TokenSetID"),
 				new KeySet(
 					rInt("TokenSetID"),
 					rStr("Name"),
@@ -82,6 +97,6 @@ public class KeySet extends Helper{
 		
 		Database.close(con, rs);
 		
-		return keySets;
+		return new ArrayList<>(keySets.values());
 	}
 }

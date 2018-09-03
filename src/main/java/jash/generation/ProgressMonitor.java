@@ -8,7 +8,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import hudgins.bobby.process.BThread;
 import hudgins.bobby.process.IBProgressMonitor;
-import jash.helpers.JashThreading;
 
 public class ProgressMonitor implements Callable<Object> {
 	
@@ -70,7 +69,7 @@ public class ProgressMonitor implements Callable<Object> {
 		isRunning.set(true);
 		
 		ProgressMonitor progMon = new ProgressMonitor();
-		JashThreading.execService.submit(progMon);
+		BThread.addCompService(progMon);
 		
 	}
 	

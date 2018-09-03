@@ -101,7 +101,7 @@ public class InventoryDownload implements IBProgressMonitor, Callable<Object> {
 			
 				for (SProduct product : products.values()) {
 	
-					query = query + ", (?, ?, ?, ?, ?, ?)";
+					query = query + ", (?, ?, ?, ?, ?, ?, NULL)";
 					
 					params.add(Long.toString(product.getId()));
 					params.add(product.getParentSku());
@@ -112,20 +112,21 @@ public class InventoryDownload implements IBProgressMonitor, Callable<Object> {
 					
 					for (SVariant variant : product.getVariants()) {
 					
-						query = query + ", (?, ?, ?, NULL, ?, ?)";
+						query = query + ", (?, ?, ?, NULL, ?, ?, ?)";
 						
 						params.add(Long.toString(variant.getId()));
 						params.add(variant.getSku());
 						params.add(variant.getName());
 						params.add(Integer.toString(storeId));
 						params.add(Long.toString(updateToken));
+						params.add(Long.toString(product.getId()));
 					}
 				}
 				
-				query = "INSERT INTO `shopify`.`inventory` (`ShopifyID`, `SKU`, `Title`, `Handle`, `StoreID`, `UpdateToken`) VALUES"
+				query = "INSERT INTO `shopify`.`inventory` (`ShopifyID`, `SKU`, `Title`, `Handle`, `StoreID`, `UpdateToken`, `ParentID`) VALUES"
 							+ query.substring(2) + " ON DUPLICATE KEY UPDATE `SKU` = VALUES(`SKU`),"
 							+ " `Title` = VALUES(`Title`), `Handle` = VALUES(`Handle`),"
-							+ " `ShopifyID` = VALUES(`ShopifyID`), `UpdateToken` = VALUES(`UpdateToken`);";
+							+ " `UpdateToken` = VALUES(`UpdateToken`), `ParentID` = VALUES(`ParentID`);";
 	
 				Connection con = Database.connect(mainDB.get(0), mainDB.get(1), mainDB.get(2));
 				Database.dataQuery(con, query, params);

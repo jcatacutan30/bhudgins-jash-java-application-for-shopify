@@ -15,7 +15,7 @@ public class ControlPanel extends JPanel {
 	public ControlPanel(Container parent) {
 		
 		setLayout(new GridBagLayout());
-		setBorder(new EmptyBorder(5, 5, 5, 5));
+		setBorder(new EmptyBorder(2, 2, 2, 2));
 		
 		// new ActionComboBox(this);
 		// new KeySetComboBox(this);

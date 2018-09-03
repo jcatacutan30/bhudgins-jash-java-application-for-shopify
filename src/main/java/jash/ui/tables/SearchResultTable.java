@@ -9,6 +9,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
+import java.util.Map;
 
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
@@ -17,9 +18,6 @@ import javax.swing.JTable;
 import javax.swing.ScrollPaneConstants;
 
 import hudgins.bobby.logging.JLog;
-import jash.api.AdminProducts;
-import jash.api.ApiAction;
-import jash.api.entity.SProduct;
 import jash.ui.MainUI;
 
 public class SearchResultTable extends JTable implements MouseListener {
@@ -29,7 +27,7 @@ public class SearchResultTable extends JTable implements MouseListener {
 	private SearchResultTableModel model;
 	private JScrollPane scroller;
 	
-	private SProduct rcItem = null;
+	private Map<String, String> rcItem = null;
 
 	public SearchResultTable(Container parent) {
 
@@ -47,11 +45,15 @@ public class SearchResultTable extends JTable implements MouseListener {
 		getColumn("").setMinWidth(40); // Min width
 		getColumn("").setMaxWidth(40); // Max width
 		
-		getColumn("Label").setMinWidth(200); // Min width
-		getColumn("Label").setMaxWidth(200); // Max width
+		getColumn("Sku").setMinWidth(200); // Min width
+		getColumn("Sku").setMaxWidth(200); // Max width
 
 		MainUI.addJComp(parent, scroller, "searchResultTableScroller", BorderLayout.CENTER);
 		MainUI.registerJComp(this, "searchResultTable");
+	}
+	
+	public SearchResultTableModel getModel() {
+		return model;
 	}
 	
 	private void createPopUpMenu() {
@@ -61,15 +63,13 @@ public class SearchResultTable extends JTable implements MouseListener {
 			@Override
 			public void actionPerformed(ActionEvent e) {
 				
-				if (e.getActionCommand().equals("delete")) {
+				if (e.getActionCommand().equals("openbrowser")) {
 					
-					JLog.debug("Deleting: " + rcItem.getTitle());
-					delete(rcItem);
+					JLog.debug("Opening in browser " + rcItem.get("Sku"));
 				}
 				else if (e.getActionCommand().equals("copyurl")) {
 
-					String uri = Long.toString(rcItem.getId());
-					StringSelection selection = new StringSelection(uri);
+					StringSelection selection = new StringSelection(rcItem.get("Handle"));
 				    Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
 				    clipboard.setContents(selection, null);
 				}
@@ -78,8 +78,8 @@ public class SearchResultTable extends JTable implements MouseListener {
 		
 		JPopupMenu popupMenu = new JPopupMenu();
 		
-		JMenuItem menuItemReupload = new JMenuItem("Delete");
-		menuItemReupload.setActionCommand("delete");
+		JMenuItem menuItemReupload = new JMenuItem("Open in browser");
+		menuItemReupload.setActionCommand("openbrowser");
 		menuItemReupload.addActionListener(atlsr);
 		popupMenu.add(menuItemReupload);
 		
@@ -91,24 +91,6 @@ public class SearchResultTable extends JTable implements MouseListener {
 		setComponentPopupMenu(popupMenu);
 		addMouseListener(this);
 	}
-	
-	private void delete(SProduct prod) {
-
-		AdminProducts req = new AdminProducts(ApiAction.PRODUCT_DELETE, 1, prod.getId());
-		req.call();
-	}
-	
-	public void clear() {
-		model.clear();
-	}
-	
-	public void addRecord(SProduct itm) {
-		model.addRecord(itm);
-	}
-	
-	public void fireTableChanged() {
-		model.fireTableDataChanged();
-	}
 
 	@Override
 	public void mouseClicked(MouseEvent e) {
@@ -119,7 +101,7 @@ public class SearchResultTable extends JTable implements MouseListener {
 			int row = this.rowAtPoint(e.getPoint());
 			setRowSelectionInterval(row, row);
 			
-			rcItem = model.getProductAt(row);
+			rcItem = model.getItemAt(row);
 		}
 	}
 

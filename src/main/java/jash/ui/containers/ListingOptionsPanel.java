@@ -3,7 +3,6 @@ package jash.ui.containers;
 import java.awt.Container;
 import java.awt.GridBagLayout;
 
-import javax.swing.JLabel;
 import javax.swing.JPanel;
 import hudgins.bobby.UI.GBC;
 import jash.ui.MainUI;
@@ -24,10 +23,7 @@ public class ListingOptionsPanel extends JPanel{
 		new ProductsComboBox(this);
 		new DevicesComboBox(this);
 		new BrandsComboBox(this);
-		new LineupsComboBox(this);
-		
-		tokenStatusLabel();
-		
+		new LineupsComboBox(this);		
 		new GenerateButton(this);
 		
 		GBC gbc = new GBC();
@@ -35,13 +31,5 @@ public class ListingOptionsPanel extends JPanel{
 		// gbc.anchor = GBC.LINE_END;
 		
 		MainUI.addJComp(parent, this, "listingOptionsPanel", gbc);
-	}
-	
-	private void tokenStatusLabel() {
-		
-		JLabel ts = new JLabel("Token: None");
-		GBC c = new GBC(2, 0);
-		c.anchor = GBC.LINE_END;
-		MainUI.addJComp(this, ts, "tokenDetails", c);
 	}
 }

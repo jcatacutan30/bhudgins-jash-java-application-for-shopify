@@ -17,7 +17,6 @@ public class ActionComboBox extends JComboBox<String> implements ItemListener {
 	public ActionComboBox(Container parent) {
 		
 		addItem(PanelManager.PANEL_LISTING);
-		addItem(PanelManager.PANEL_REVISION);
 		addItem(PanelManager.PANEL_SEARCH);
 		addItem(PanelManager.PANEL_OTHERS);
 		

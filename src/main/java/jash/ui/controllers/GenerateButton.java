@@ -10,15 +10,15 @@ import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JOptionPane;
 import hudgins.bobby.UI.GBC;
+import jash.generation.Generator;
 import jash.generation.ProcessListener;
 import jash.generation.ProgressMonitor;
 import jash.helpers.JashException;
-import jash.helpers.JashThreading;
-import jash.generation.Generator;
 import hudgins.bobby.logging.JLog;
 import hudgins.bobby.process.BThread;
 import jash.model.Brand;
 import jash.model.Device;
+import jash.model.KeySet;
 import jash.model.Lineup;
 import jash.model.Product;
 import jash.ui.MainUI;
@@ -33,10 +33,11 @@ public class GenerateButton extends JButton implements ActionListener, ProcessLi
 		super("Generate");
 		addActionListener(this);
 
-		GBC c = new GBC(2, 1);
+		GBC c = new GBC(2, 0);
 		c.anchor = GBC.EAST;
 		c.weightx = 1;
 		c.fill = GBC.NONE;
+		c.gridheight = 2;
 		
 		MainUI.addJComp(parent, this, "generateButton", c);	
 	}
@@ -62,24 +63,21 @@ public class GenerateButton extends JButton implements ActionListener, ProcessLi
 		ListingLogTable logTable = (ListingLogTable) MainUI.getJComp("listingLogTable");
 		logTable.clear();
 		
-		KeySetComboBox kscb = (KeySetComboBox) MainUI.getJComp("keySetsComboBox");
-		
 		setEnabled(false);
-		((ActionComboBox) MainUI.getJComp("actionComboBox")).setEnabled(false);
+		MainUI.getJComp("tokenMenu").setEnabled(false);
+		MainUI.getJComp("actionMenu").setEnabled(false);
 		productCombo.setEnabled(false);
 		deviceCombo.setEnabled(false);
 		lineupCombo.setEnabled(false);
 		brandCombo.setEnabled(false);
-		kscb.setEnabled(false);
 		
-		Generator gen = new Generator(product.getId(), device.getId(), lineup.getId(), brand.getId(), kscb.getSelectedKeySet().getCountryId());
+		Generator gen = new Generator(product.getId(), device.getId(), lineup.getId(), brand.getId(), KeySet.getActiveKeySet().getCountryId());
 		gen.addListener(this); 
 		
-		Future<Object> ftr = JashThreading.execService.submit(gen);
+		Future<Object> ftr = BThread.addCompService(gen);
 		BThread.checkFuture(ftr);
 	}
 
-	@SuppressWarnings("unchecked")
 	@Override
 	public void processDone(Map<String, Object> result) {
 		
@@ -87,15 +85,14 @@ public class GenerateButton extends JButton implements ActionListener, ProcessLi
 		JOptionPane.showMessageDialog(MainUI.frame, "Generation is done!", "ShopMan", JOptionPane.INFORMATION_MESSAGE);
 
 		setEnabled(true);
-		((ActionComboBox) MainUI.getJComp("actionComboBox")).setEnabled(true);
-		((BrandsComboBox) MainUI.getJComp("brandsComboBox")).setEnabled(true);
-		((JComboBox<Product>) MainUI.getJComp("productComboBox")).setEnabled(true);
-		((DevicesComboBox) MainUI.getJComp("devicesComboBox")).setEnabled(true);
-		((JComboBox<Lineup>) MainUI.getJComp("lineupsComboBox")).setEnabled(true);
-		((KeySetComboBox) MainUI.getJComp("keySetsComboBox")).setEnabled(true);
+		MainUI.getJComp("brandsComboBox").setEnabled(true);
+		MainUI.getJComp("productComboBox").setEnabled(true);
+		MainUI.getJComp("devicesComboBox").setEnabled(true);
+		MainUI.getJComp("lineupsComboBox").setEnabled(true);
+		MainUI.getJComp("tokenMenu").setEnabled(true);
+		MainUI.getJComp("actionMenu").setEnabled(true);
 	}
 
-	@SuppressWarnings("unchecked")
 	@Override
 	public void processError(JashException e) {
 		
@@ -103,11 +100,11 @@ public class GenerateButton extends JButton implements ActionListener, ProcessLi
 		JOptionPane.showMessageDialog(MainUI.frame, e.getMessage(), "ShopMan", JOptionPane.ERROR_MESSAGE);
 
 		setEnabled(true);
-		((ActionComboBox) MainUI.getJComp("actionComboBox")).setEnabled(true);
-		((BrandsComboBox) MainUI.getJComp("brandsComboBox")).setEnabled(true);
-		((JComboBox<Product>) MainUI.getJComp("productComboBox")).setEnabled(true);
-		((DevicesComboBox) MainUI.getJComp("devicesComboBox")).setEnabled(true);
-		((JComboBox<Lineup>) MainUI.getJComp("lineupsComboBox")).setEnabled(true);
-		((KeySetComboBox) MainUI.getJComp("keySetsComboBox")).setEnabled(true);
+		MainUI.getJComp("brandsComboBox").setEnabled(true);
+		MainUI.getJComp("productComboBox").setEnabled(true);
+		MainUI.getJComp("devicesComboBox").setEnabled(true);
+		MainUI.getJComp("lineupsComboBox").setEnabled(true);
+		MainUI.getJComp("tokenMenu").setEnabled(true);
+		MainUI.getJComp("actionMenu").setEnabled(true);
 	}
 }

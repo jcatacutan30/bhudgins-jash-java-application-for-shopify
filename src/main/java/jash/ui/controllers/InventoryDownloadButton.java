@@ -4,7 +4,6 @@ import java.awt.Container;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 
 import hudgins.bobby.UI.GBC;
 import jash.inventory.InventoryDownload;
@@ -28,15 +27,12 @@ public class InventoryDownloadButton extends JButton implements ActionListener, 
 	@Override
 	public void actionPerformed(ActionEvent e) {
 
-		@SuppressWarnings("unchecked")
-		JComboBox<KeySet> kscb = (JComboBox<KeySet>) MainUI.getJComp("keySetsComboBox");
-		
-		MainUI.getJComp("actionComboBox").setEnabled(false);
+		MainUI.getJComp("tokenMenu").setEnabled(false);
+		MainUI.getJComp("actionMenu").setEnabled(false);
 		MainUI.getJComp("inventoryDownloadButton").setEnabled(false);
 		MainUI.getJComp("createPhoneCollectionsButton").setEnabled(false);
-		kscb.setEnabled(false);
 		
-		int storeId = ((KeySet) kscb.getSelectedItem()).getStoreId();
+		int storeId = KeySet.getActiveKeySet().getStoreId();
 		
 		InventoryDownload dl = new InventoryDownload(storeId);
 		dl.addListener(this);
@@ -47,8 +43,8 @@ public class InventoryDownloadButton extends JButton implements ActionListener, 
 	@Override
 	public void done() {
 
-		MainUI.getJComp("actionComboBox").setEnabled(true);
-		MainUI.getJComp("keySetsComboBox").setEnabled(true);
+		MainUI.getJComp("tokenMenu").setEnabled(true);
+		MainUI.getJComp("actionMenu").setEnabled(true);
 		MainUI.getJComp("inventoryDownloadButton").setEnabled(true);
 		MainUI.getJComp("createPhoneCollectionsButton").setEnabled(true);
 		

@@ -29,7 +29,7 @@ public class SearchTextField extends BTextField implements KeyListener{
 		setPreferredSize(new Dimension(200, getHeight()));
 		addKeyListener(this);
 		
-		GBC gbc = new GBC(0, 0);
+		GBC gbc = new GBC(2, 0);
 		gbc.anchor = GBC.EAST;
 		gbc.weightx = 1;
 		gbc.fill = GBC.VERTICAL;

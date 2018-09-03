@@ -13,7 +13,6 @@ import hudgins.bobby.data.BProp;
 import hudgins.bobby.data.Database;
 import hudgins.bobby.process.BThread;
 import jash.Jash;
-import jash.helpers.JashThreading;
 import jash.model.KeySet;
 
 public class Key implements Callable<Object>{
@@ -40,7 +39,7 @@ public class Key implements Callable<Object>{
 		password = p;
 		storeURL = s;
 		
-		JashThreading.service.submit(this);
+		BThread.addCompService(this);
 	}
 
 	
@@ -148,7 +147,7 @@ public class Key implements Callable<Object>{
 	
 	public static void loadKeys() throws SQLException {
 		
-		String query = BProp.get("keysQuery").replace("___token_set_id___", Integer.toString(KeySet.activeKeyset.getId()));
+		String query = BProp.get("keysQuery").replace("___token_set_id___", Integer.toString(KeySet.getActiveKeySet().getId()));
 		
 		String tmp = BProp.get("mainDatabase");
 		String[] mainDB = tmp.split(";");

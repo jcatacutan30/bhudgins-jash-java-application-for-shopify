@@ -10,7 +10,6 @@ import jash.api.RequestListener;
 import jash.api.Response;
 import jash.entity.ShopifyVariant;
 import jash.helpers.JashException;
-import jash.helpers.JashThreading;
 import hudgins.bobby.logging.JLog;
 import hudgins.bobby.process.BThread;
 import jash.ui.MainUI;
@@ -30,7 +29,7 @@ public class VariantsBuilder implements RequestListener, Callable<Object> {
 			isRunning.set(true);
 			
 			for (int ctr = 0; ctr < maxThreads; ctr++)
-				JashThreading.service.submit(new VariantsBuilder());
+				BThread.addCompService(new VariantsBuilder());
 		}
 		
 		variantQueue.add(shopVar);

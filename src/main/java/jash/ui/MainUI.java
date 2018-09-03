@@ -4,7 +4,6 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 
 import javax.swing.JMenuItem;
-
 import hudgins.bobby.UI.AbstractMainUi;
 import hudgins.bobby.data.BProp;
 import jash.ui.containers.BottomPanel;
@@ -31,7 +30,5 @@ public class MainUI extends AbstractMainUi{
 		
 		JMenuItem jmi = (JMenuItem) MainUI.getJComp("actionListMenuItem");
 		jmi.doClick();
-		
-		// PanelManager.change(PanelManager.PANEL_LISTING);
 	}
 }
