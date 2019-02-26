@@ -12,6 +12,8 @@ import java.util.Map.Entry;
 import org.apache.http.client.methods.HttpDelete;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.methods.HttpPost;
+import org.apache.http.client.methods.HttpPut;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -21,21 +23,20 @@ import hudgins.bobby.data.BProp;
 import hudgins.bobby.logging.JLog;
 import jash.api.entity.SProduct;
 import jash.api.entity.SVariant;
-import jash.helpers.Helper;
 import jash.helpers.JashException;
 import jash.entity.ShopifyProduct;
 import jash.entity.ShopifyVariant;
 
 public class AdminProducts extends AbstractRequest{
 
-	public AdminProducts(ApiAction action, Integer sId, Object param) {
+	public AdminProducts(ApiAction action, Object param) {
 		
-		super(action, sId, param);
+		super(action, param);
 	}
 	
-	public AdminProducts(ApiAction action, Integer sId) {
+	public AdminProducts(ApiAction action) {
 		
-		this(action, sId, new HashMap<>());
+		this(action, new HashMap<>());
 	}
 	
 	@Override
@@ -43,7 +44,7 @@ public class AdminProducts extends AbstractRequest{
 		
 		String q = "";
 		
-		if (action == ApiAction.PRODUCTS_GETALL) {
+		if (action.equals(ApiAction.PRODUCTS_GETALL)) {
 			
 			q = "?limit=" + BProp.get("productGetAllLimit");
 			
@@ -71,17 +72,83 @@ public class AdminProducts extends AbstractRequest{
 				}
 			}
 		}
-		else if (action == ApiAction.PRODUCT_DELETE) {
+		else if (action.equals(ApiAction.PRODUCT_DELETE)) {
 			
-			host = host + Helper.SH + (Long) parameter;
+			host = host + "/" + (Long) parameter;
+		}
+		else if (action.equals(ApiAction.PRODUCTS_UPDATE)) {
+
+			ShopifyProduct shopProd = (ShopifyProduct) parameter;
+			host = host + "/" + shopProd.getProductId();
+		}
+		else if (action.equals(ApiAction.PRODUCT_METAFIELDS_GETALL)) {
+			
+			host = host + "/" + (Long) parameter + "/metafields";
+		}
+		else if (action.equals(ApiAction.PRODUCT_METAFIELDS_DELETE)) {
+			
+			Long[] ids = (Long[]) parameter;
+			host = host + "/" + ids[0] + "/metafields/" + ids[1];
 		}
 			
 		host = host + ".json" + q;
 	}
 	
+	private List<Long> getMetafields(Long productId) {
+		
+		List<Long> metaIds = new ArrayList<>();
+		
+		AdminProducts req = new AdminProducts(ApiAction.PRODUCT_METAFIELDS_GETALL, productId);
+		req.addListener(new RequestListener() {
+
+			@Override
+			public void response(Response response) {
+				
+				JsonNode node = response.getJsonNode();
+				node = node.get("metafields");
+				
+				Iterator<JsonNode> elements = node.elements();
+				while (elements.hasNext()) {
+					JsonNode meta = elements.next();
+					metaIds.add(meta.get("id").asLong());
+				}
+			}
+
+			@Override
+			public void statusUpdate(Object object, String status) { }
+
+			@Override
+			public void requestError(JashException exc, Object parameter) {
+				JLog.printStackTrace(exc);
+			}
+			
+		});
+		
+		try { req.call(); }
+		catch (Exception exc) { JLog.printStackTrace(exc); }
+		
+		return metaIds;
+	}
+	
+	private void deleteMetafields(Long productId, List<Long> metaIds) {
+		
+		if (metaIds.size() == 0)
+			return;
+		
+		for (Long metaId : metaIds) {
+			
+			Long[] ids = new Long[] { productId, metaId };
+			AdminProducts req = new AdminProducts(ApiAction.PRODUCT_METAFIELDS_DELETE, ids);
+			
+			try { req.call(); }
+			catch (Exception exc) { JLog.printStackTrace(exc); }
+		}
+	}
+
+	@Override
 	protected void setJsonData() {
 		
-		if (action == ApiAction.PRODUCTS_CREATE) {
+		if (action.equals(ApiAction.PRODUCTS_CREATE) || action.equals(ApiAction.PRODUCTS_UPDATE)) {
 
 			ObjectMapper mapper = new ObjectMapper();
 			jsonData = mapper.createObjectNode();
@@ -89,22 +156,38 @@ public class AdminProducts extends AbstractRequest{
 			ShopifyProduct shopProd = (ShopifyProduct) parameter;
 			
 			ObjectNode product = jsonData.putObject("product");
+			
+			if (action == ApiAction.PRODUCTS_UPDATE) {
+				product.put("id", shopProd.getProductId());
+				product.put("handle", "");
+				
+				List<Long> metaIds = getMetafields(shopProd.getProductId());
+				deleteMetafields(shopProd.getProductId(), metaIds);
+			}
+			
 			product.put("title", shopProd.getTitle());
 			product.put("body_html", shopProd.getBodyHtml());
 			product.put("vendor", shopProd.getVendor());
 			product.put("product_type", shopProd.getProductType());
-			
+		
 			if (shopProd.getMeta().size() > 0) {
 				ArrayNode metafields = product.putArray("metafields");
-				for (Entry<String, String> meta : shopProd.getMeta().entrySet()) {
-					ObjectNode metafield = metafields.addObject();
-					metafield.put("key", meta.getKey());
-					metafield.put("value", meta.getValue());
-					metafield.put("value_type", "string");
-					metafield.put("namespace", "global");
+				
+				for (Entry<String, Map<String, String>> ns : shopProd.getMeta().entrySet()) {
+					for (Entry<String, String> meta : ns.getValue().entrySet()) {
+						
+						ObjectNode metafield = metafields.addObject();
+						metafield.put("namespace", ns.getKey());
+						metafield.put("key", meta.getKey());
+						metafield.put("value", meta.getValue());
+						metafield.put("value_type", "string");
+						
+//						HTPCR-IPHX-NFLSB2L-%
+					}
 				}
 			}
-						
+			
+			
 			List<String> variantImages = new ArrayList<>();
 			
 			if (shopProd.getVariants().size() > 0) {
@@ -115,13 +198,29 @@ public class AdminProducts extends AbstractRequest{
 					variant.put("option1", shopVar.getName());
 					variant.put("price", Double.toString(shopVar.getPrice()));
 					variant.put("sku", shopVar.getLabel());
+					
+
+					if (shopVar.getMeta().size() > 0) {
+						ArrayNode metafields = variant.putArray("metafields");
+						
+						for (Entry<String, Map<String, String>> ns : shopVar.getMeta().entrySet()) {
+							for (Entry<String, String> meta : ns.getValue().entrySet()) {
+								
+								ObjectNode metafield = metafields.addObject();
+								metafield.put("namespace", ns.getKey());
+								metafield.put("key", meta.getKey());
+								metafield.put("value", meta.getValue());
+								metafield.put("value_type", "string");
+							}
+						}
+					}
 
 					variantImages.add(shopVar.getImageUrl());
 				}
 			}
 			
 			if (shopProd.getImages().size() > 0 || variantImages.size() > 0) {
-
+				
 				ArrayNode images = product.putArray("images");	
 				
 				if (shopProd.getImages().size() > 0) {
@@ -142,20 +241,30 @@ public class AdminProducts extends AbstractRequest{
 					}
 				}
 			}
-		}
+			
+		} // IF Create / Update
 	}
 
 	@Override
-	protected void setUriRequest() throws JashException {
+	protected void setUriRequest(String domain) throws JashException {
 
-		if (action == ApiAction.PRODUCTS_GETALL) {
-			uriRequest = new HttpGet(host);
+		if (action.equals(ApiAction.PRODUCTS_GETALL)) {
+			uriRequest = new HttpGet(domain + host);
 		}
-		else if (action == ApiAction.PRODUCTS_CREATE) {
-			uriRequest = new HttpPost(host);
+		else if (action.equals(ApiAction.PRODUCTS_CREATE)) {
+			uriRequest = new HttpPost(domain + host);
 		}
-		else if (action == ApiAction.PRODUCT_DELETE) {
-			uriRequest = new HttpDelete(host);
+		else if (action.equals(ApiAction.PRODUCTS_UPDATE)) {
+			uriRequest = new HttpPut(domain + host);
+		}
+		else if (action.equals(ApiAction.PRODUCT_DELETE)) {
+			uriRequest = new HttpDelete(domain + host);
+		}
+		else if (action.equals(ApiAction.PRODUCT_METAFIELDS_GETALL)) {
+			uriRequest = new HttpGet(domain + host);
+		}
+		else if (action.equals(ApiAction.PRODUCT_METAFIELDS_DELETE)) {
+			uriRequest = new HttpDelete(domain + host);
 		}
 		else {
 			
@@ -169,7 +278,7 @@ public class AdminProducts extends AbstractRequest{
 		Map<String, Object> data = new HashMap<>();
 		JsonNode root = response.getJsonNode();
 		
-		if (action == ApiAction.PRODUCTS_CREATE) {
+		if (action.equals(ApiAction.PRODUCTS_CREATE) || action.equals(ApiAction.PRODUCTS_UPDATE)) {
 
 			ShopifyProduct shopProd = (ShopifyProduct) response.data.get("parameter");
 			JsonNode product = root.path("product");
@@ -200,6 +309,10 @@ public class AdminProducts extends AbstractRequest{
 			
 			data.put("parameter", shopProd);
 			data.put("errors", errors);
+		}
+		else if (action == ApiAction.PRODUCT_DELETE) {
+			
+			data.put("parameter", response.data.get("parameter"));
 		}
 		else if (action == ApiAction.PRODUCTS_GETALL) {
 			

@@ -9,7 +9,6 @@ import javax.swing.JProgressBar;
 
 import hudgins.bobby.UI.GBC;
 import hudgins.bobby.process.IBProgressMonitor;
-import jash.generation.ProgressMonitor;
 import jash.ui.MainUI;
 
 public class StatusProgressBar extends JProgressBar implements IBProgressMonitor{
@@ -21,14 +20,18 @@ public class StatusProgressBar extends JProgressBar implements IBProgressMonitor
 	public StatusProgressBar(Container parent) {
 		
 		super();
-		setPreferredSize(new Dimension(100, 15));
-		setMinimumSize(new Dimension(100, 15));
+		
+		Dimension size = new Dimension(200, 15);
+		
+		setPreferredSize(size);
+		setMinimumSize(size);
+		setMaximumSize(size);
 
 		GBC c = new GBC();
 		c.anchor = GBC.LINE_START;
 		c.fill = GBC.HORIZONTAL;
-		c.weightx = 0.4;
-		c.weighty = 0.4;
+		// c.weightx = 0.4;
+		// c.weighty = 0.4;
 		c.insets = new Insets(0, 10, 0, 0);
 		
 		MainUI.addJComp(parent, this, "statusProgressBar", c);
@@ -36,16 +39,14 @@ public class StatusProgressBar extends JProgressBar implements IBProgressMonitor
 		c = new GBC(1, 0);
 		c.anchor = GBC.LINE_START;
 		c.fill = GBC.BOTH;
-		c.weightx = 0.1;
-		c.weighty = 0.1;
+		// c.weightx = 0.1;
+		// c.weighty = 0.1;
 		c.insets = new Insets(0, 5, 0, 0);
 		
 		percentage.setBorder(BorderFactory.createEmptyBorder());
 		MainUI.addJComp(parent,  percentage, "progressPercentage", c);
 		
 		progressed(0, 1);
-		
-		ProgressMonitor.addListener(this);
 	}
 
 	@Override
@@ -57,5 +58,11 @@ public class StatusProgressBar extends JProgressBar implements IBProgressMonitor
 		
 		if (value == 0 && total == 0)
 			percentage.setText("");
+	}
+
+	@Override
+	public void done() {
+		setValue(getMaximum());
+		percentage.setText("100 %");
 	}
 }

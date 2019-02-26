@@ -14,7 +14,7 @@ import jash.helpers.JashException;
 import hudgins.bobby.logging.JLog;
 import jash.ui.MainUI;
 
-public class CreatePhoneCollectionsButton extends JButton implements ActionListener, RequestListener{
+public class CreatePhoneCollectionsButton extends JButton implements ActionListener, RequestListener {
 
 	private static final long serialVersionUID = 1168045325046085359L;
 
@@ -43,7 +43,7 @@ public class CreatePhoneCollectionsButton extends JButton implements ActionListe
 	}
 
 	@Override
-	public void error(JashException exc, Object parameter) {
+	public void requestError(JashException exc, Object parameter) {
 		
 	}
 }

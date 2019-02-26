@@ -1,11 +1,16 @@
 package jash.entity;
 
-public class ShopifyVariant {
+import java.util.HashMap;
+import java.util.Map;
+
+public class ShopifyVariant implements MetafieldProperty {
 	
 	private Long productId;
 	private Long imageId;
 	private Long variantId;
 	private int status;
+	
+	private int designId;
 	
 	private String name;
 	private Double price;
@@ -18,14 +23,18 @@ public class ShopifyVariant {
 	public static final int STATUS_ONGOING = 1;
 	public static final int STATUS_DONE = 2;
 
-	public ShopifyVariant(String nme, double prc, String lbl, String url) {
+	public ShopifyVariant(int dId, double prc, String lbl, String url) {
 		
-		name = nme;
+		designId = dId;
 		price = prc;
 		label = lbl;
 		imageUrl = url;
 		
 		status = STATUS_PENDING;
+	}
+	
+	public void setName(String nme) {
+		name = nme;
 	}
 	
 	public String getName() {
@@ -82,5 +91,15 @@ public class ShopifyVariant {
 	
 	public void setVariantId(Long id) {
 		variantId = id;
+	}
+	
+	public int getDesignId() {
+		return designId;
+	}
+
+	private Map<String, Map<String, String>> metas = new HashMap<>();
+	@Override
+	public Map<String, Map<String, String>> getMeta() {
+		return metas;
 	}
 }

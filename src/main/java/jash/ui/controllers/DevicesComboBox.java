@@ -50,7 +50,10 @@ public class DevicesComboBox extends JComboBox<Device> implements ActionListener
 		List<Device> devices = new ArrayList<Device>();
 		devices.add(Device.getForAll());
 		devices.add(Device.getBatchOne());
-		devices.add(Device.getExceptBatchOne());
+		devices.add(Device.getBatchTwo());
+		devices.add(Device.getBatchTwoTablets());
+		devices.add(Device.getBatchThree());
+		devices.add(Device.getBatchFour());
 		devices.addAll(Device.getByProductId(product.getId()));
 		
 		if (devices.size() == 1)

@@ -4,7 +4,9 @@ public enum Api {
 	
 	PRODUCTS(ApiCategory.ADMIN, "products"),
 	SMART_COLLECTION(ApiCategory.ADMIN, "smart_collections"),
-	VARIANTS(ApiCategory.ADMIN, "variants");
+	VARIANTS(ApiCategory.ADMIN, "variants"),
+	PAGES(ApiCategory.ADMIN, "pages"),
+	METAFIELDS(ApiCategory.ADMIN, "metafields");
 	
 	public ApiCategory category;
 	private final String value;

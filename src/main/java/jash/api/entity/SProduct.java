@@ -1,6 +1,10 @@
 package jash.api.entity;
 
+import java.util.ArrayList;
 import java.util.List;
+
+import jash.entity.ShopifyProduct;
+import jash.entity.ShopifyVariant;
 
 public class SProduct {
 	
@@ -77,5 +81,21 @@ public class SProduct {
 		return "SProduct [id=" + id + ", title=" + title + ", bodyHtml=" + bodyHtml
 				+ ", vendor=" + vendor + ", productType=" + productType + ", variants=" + variants + ", images="
 				+ images + "]";
+	}
+
+	public static SProduct fromShopifyProduct(ShopifyProduct shopProd) {
+		
+		List<SVariant> variants = new ArrayList<>();
+		
+		for (ShopifyVariant v : shopProd.getVariants()) {
+			variants.add(new SVariant(v.getVariantId(),
+					v.getName(), v.getPrice(), v.getLabel(), v.getImageUrl()));
+		}
+		
+		return new SProduct(
+				shopProd.getProductId(), shopProd.getTitle(),
+				shopProd.getBodyHtml(), shopProd.getVendor(),
+				shopProd.getProductType(), shopProd.getHandle(),
+				variants, shopProd.getImages());
 	}
 }

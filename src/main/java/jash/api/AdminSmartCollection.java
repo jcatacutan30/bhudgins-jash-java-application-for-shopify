@@ -14,16 +14,16 @@ import hudgins.bobby.logging.JLog;
 
 public class AdminSmartCollection extends AbstractRequest {
 
-	public AdminSmartCollection(ApiAction act, Integer sId, Object param) {
+	public AdminSmartCollection(ApiAction act, Object param) {
 		
-		super(ApiAction.SMART_COLLECTION_CREATE, sId, param);
+		super(ApiAction.SMART_COLLECTION_CREATE, param);
 	}
 
 	@Override
-	protected void setUriRequest() throws JashException {
+	protected void setUriRequest(String domain) throws JashException {
 		
 		if (action.equals(ApiAction.SMART_COLLECTION_CREATE))
-			uriRequest = new HttpPost(host);
+			uriRequest = new HttpPost(domain + host);
 	}
 
 	@Override

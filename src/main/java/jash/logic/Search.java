@@ -1,7 +1,6 @@
 package jash.logic;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
+import java.awt.Cursor;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -14,7 +13,7 @@ import javax.swing.JLabel;
 import javax.swing.JTextField;
 
 import hudgins.bobby.data.BProp;
-import hudgins.bobby.data.Database;
+import hudgins.bobby.data.DataQuery;
 import hudgins.bobby.logging.JLog;
 import hudgins.bobby.process.BThread;
 import hudgins.bobby.process.IBProgressMonitor;
@@ -27,7 +26,7 @@ public class Search {
 	private static String term;
 	
 	private static int totalResult = 0;
-	private static int limit = 1000;
+	private static int limit = 300;
 	
 	private static int page = 1;
 	
@@ -62,34 +61,32 @@ public class Search {
 						+ " LEFT JOIN `shopify`.`inventory` AS `pt`"
 							+ " ON (`st`.`ParentID` = `pt`.`ShopifyID` AND `st`.`StoreID` = `pt`.`StoreID`)"
 						+ getQueryConditions();
-				
-				Connection con = null;
-				ResultSet rs = null;
+
+				String tmp = BProp.get("mainDatabase");
+				String[] mainDB = tmp.split(";");
+				DataQuery dq = new DataQuery(mainDB[0], mainDB[1], mainDB[2]);
 				
 				List<Map<String, String>> data = new ArrayList<>();
 				
 				try {
 		
-					String tmp = BProp.get("mainDatabase");
-					String[] mainDB = tmp.split(";");
-					con = Database.connect(mainDB[0], mainDB[1], mainDB[2]);
-					rs = Database.query(con, query);
+					dq.query(query);
 		
-					while (rs.next()) {
+					while (dq.next()) {
 						
 						Map<String, String> record = new HashMap<>();
-						record.put("ShopifyId", Long.toString(rs.getLong("ShopifyID")));
-						record.put("Sku", rs.getString("SKU"));
-						record.put("Title", rs.getString("Title"));
-						record.put("Handle", rs.getString("Handle"));
+						record.put("ShopifyId", Long.toString(dq.getLong("ShopifyID")));
+						record.put("Sku", dq.getString("SKU"));
+						record.put("Title", dq.getString("Title"));
+						record.put("Handle", dq.getString("Handle"));
 						data.add(record);
 					}
 					
-					Database.close(con, rs);
+					dq.close();
 					
 				} catch (SQLException exc) {
 					
-					Database.close(con, rs);
+					dq.close();
 					JLog.error(exc.getMessage());
 					JLog.printStackTrace(exc);
 				}
@@ -103,24 +100,27 @@ public class Search {
 	}
 	
 	private static void start() {
-		
+
+		JLog.info("Searching...");
 		enableControls(false);
 
-		BThread.addCompService(new Callable<>() {
+		BThread.addCompService(new Callable<Object>() {
 
 			@Override
 			public Object call() throws Exception {
 
+				((SearchResultTable) MainUI.getJComp("searchResultTable")).getModel().clear();
 				
-				BThread.sleepMilliseconds(100);
 				setTotal();
 				
-				if (totalResult > 0)
+				if (totalResult > 0) {
 					getResult();
+					JLog.info(totalResult + " items found");
+				}
 				else
-					JLog.info("No Result");
-				
-				checkControls();
+					JLog.info("Nothing found");
+
+				enableControls(true);
 				
 				return null;
 			}
@@ -130,7 +130,8 @@ public class Search {
 	
 	private static String getQueryConditions() {
 		return " WHERE (`st`.`SKU` LIKE '" + term + "'"
-				+ " OR `st`.`Title` LIKE '" + term + "')"
+				+ " OR `st`.`Title` LIKE '" + term + "'"
+				+ " OR `st`.`Title` COLLATE UTF8_GENERAL_CI LIKE '" + term + "')"
 				+ " AND `st`.`StoreID` = " + storeId
 				+ " AND `pt`.`ShopifyID` IS NOT NULL";
 	}
@@ -156,25 +157,23 @@ public class Search {
 				+ " LEFT JOIN `shopify`.`inventory` AS `pt`"
 				+ " ON (`st`.`ParentID` = `pt`.`ShopifyID` AND `st`.`StoreID` = `pt`.`StoreID`)"
 				+ getQueryConditions();
-		
-		Connection con = null;
-		ResultSet rs = null;
+
+		String tmp = BProp.get("mainDatabase");
+		String[] mainDB = tmp.split(";");
+		DataQuery dq = new DataQuery(mainDB[0], mainDB[1], mainDB[2]);
 		
 		try {
 
-			String tmp = BProp.get("mainDatabase");
-			String[] mainDB = tmp.split(";");
-			con = Database.connect(mainDB[0], mainDB[1], mainDB[2]);
-			rs = Database.query(con, query);
+			dq.query(query);
 			
-			rs.next();
-			totalResult = rs.getInt("ListingsCount");
+			dq.next();
+			totalResult = dq.getInt("ListingsCount");
 			
-			Database.close(con, rs);
+			dq.close();
 			
 		} catch (SQLException exc) {
 			
-			Database.close(con, rs);
+			dq.close();
 			JLog.error(exc.getMessage());
 			JLog.printStackTrace(exc);
 		}
@@ -196,41 +195,36 @@ public class Search {
 				+ getQueryConditions()
 				+ " LIMIT " + limit
 				+ " OFFSET " + limit * (page - 1);
-		
-		Connection con = null;
-		ResultSet rs = null;
+
+		String tmp = BProp.get("mainDatabase");
+		String[] mainDB = tmp.split(";");
+		DataQuery dq = new DataQuery(mainDB[0], mainDB[1], mainDB[2]);
 		
 		try {
 
-			String tmp = BProp.get("mainDatabase");
-			String[] mainDB = tmp.split(";");
-			con = Database.connect(mainDB[0], mainDB[1], mainDB[2]);
-			rs = Database.query(con, query);
+			dq.query(query);
 			
-			srt.getModel().clear();
-			
-			while (rs.next()) {
+			while (dq.next()) {
 				srt.getModel().addRecord(
-						rs.getLong("ShopifyID"),
-						rs.getString("SKU"),
-						rs.getString("Title"),
-						rs.getString("Handle")
+						dq.getLong("ShopifyID"),
+						dq.getString("SKU"),
+						dq.getString("Title"),
+						dq.getString("Handle")
 				);
 			}
+			srt.getModel().fireTableDataChanged();
 			
-			Database.close(con, rs);
+			dq.close();
 			
 		} catch (SQLException exc) {
 			
-			Database.close(con, rs);
+			dq.close();
 			JLog.error(exc.getMessage());
 			JLog.printStackTrace(exc);
 		}
-		
-		srt.getModel().fireTableDataChanged();
 	}
 	
-	public static void checkControls() {
+	private static void checkControls() {
 		
 		if (totalResult > 0) {
 			
@@ -291,27 +285,47 @@ public class Search {
 			((SearchResultTable) MainUI.getJComp("searchResultTable")).getModel().selectAll(true);
 			((JCheckBox) MainUI.getJComp("selectAllCheck")).setEnabled(false);
 		}
+	}
+	
+	public static void clear() {
+		
+		if (totalResult == 0)
+			return;
+		
+		enableControls(false);
+
+		SearchResultTable srt = (SearchResultTable) MainUI.getJComp("searchResultTable");
+		srt.getModel().clear();
+		totalResult = 0;
 
 		enableControls(true);
 	}
 	
-	private static void enableControls(Boolean enabled) {
-		
+	public static void enableControls(Boolean enabled) {
+
+		MainUI.getJComp("searchResultTable").setEnabled(enabled);
+		MainUI.getJComp("searchButton").setEnabled(enabled);
+		MainUI.getJComp("searchTextField").setEnabled(enabled);
+		MainUI.getJComp("tokenMenu").setEnabled(enabled);
+		MainUI.getJComp("actionMenu").setEnabled(enabled);
+
 		if (!enabled) {
+			
 			MainUI.getJComp("searchNextButton").setEnabled(enabled);
 			MainUI.getJComp("searchPreviousButton").setEnabled(enabled);
 			MainUI.getJComp("searchPageTextField").setEnabled(enabled);
 			MainUI.getJComp("selectAllCheck").setEnabled(enabled);
 			MainUI.getJComp("selectAllResultCheck").setEnabled(enabled);
 			MainUI.getJComp("searchReviseButton").setEnabled(enabled);
+			MainUI.getJComp("searchDeleteButton").setEnabled(enabled);
+			
+			MainUI.frame.setCursor(new Cursor(Cursor.WAIT_CURSOR));
 		}
+		else {
 
-		MainUI.getJComp("searchResultTable").setEnabled(enabled);
-		MainUI.getJComp("searchButton").setEnabled(enabled);
-		MainUI.getJComp("searchTextField").setEnabled(enabled);
-		MainUI.getJComp("storeMenu").setEnabled(enabled);
-		MainUI.getJComp("actionMenu").setEnabled(enabled);
-		MainUI.getJComp("searchResultTable").setEnabled(enabled);
+			MainUI.frame.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+			checkControls();
+		}
 	}
 
 }

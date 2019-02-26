@@ -1,13 +1,11 @@
 package jash.model;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 
 import hudgins.bobby.data.BProp;
-import hudgins.bobby.data.Database;
+import hudgins.bobby.data.DataQuery;
 import hudgins.bobby.logging.JLog;
 
 public class Store {
@@ -42,26 +40,26 @@ public class Store {
 					" ss.StoreID" +
 				" FROM shopify.api_token_sets AS sats" + 
 				" LEFT JOIN shopify.stores AS ss USING (StoreID)";
-	
+
 			String tmp = BProp.get("mainDatabase");
 			String[] mainDB = tmp.split(";");
+			DataQuery dq = new DataQuery(mainDB[0], mainDB[1], mainDB[2]);
 			
-			Connection con = Database.connect(mainDB[0], mainDB[1], mainDB[2]);
-			ResultSet rs = Database.query(con, query);
+			dq.query(query);
 			
-			while (rs.next()) {
+			while (dq.next()) {
 				stores.put(
-					rs.getInt("StoreID"),
+					dq.getInt("StoreID"),
 					new Store(
-						rs.getInt("StoreID"),
-						rs.getString("URL"),
-						rs.getString("Description"),
-						rs.getInt("CountryID")
+						dq.getInt("StoreID"),
+						dq.getString("URL"),
+						dq.getString("Description"),
+						dq.getInt("CountryID")
 					)
 				);
 			}
 			
-			Database.close(con, rs);
+			dq.close();
 			
 		} catch (Exception exc) {
 			JLog.error(exc.getMessage());
@@ -87,7 +85,7 @@ public class Store {
 	}
 	
 	public String getUrl() {
-		return url;
+		return url.replace("headcasedesigns.myshopify.com", "goheadcase.com");
 	}
 	
 	public String getDescription() {

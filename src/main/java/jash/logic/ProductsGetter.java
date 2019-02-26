@@ -73,7 +73,7 @@ public class ProductsGetter implements Callable<Object>, RequestListener {
 		params.put("page", Integer.toString(currentPage));
 		
 		JLog.debug("Fetching products \"" + q + "\" at page " + currentPage);
-		AdminProducts req = new AdminProducts(ApiAction.PRODUCTS_GETALL, 1, params);
+		AdminProducts req = new AdminProducts(ApiAction.PRODUCTS_GETALL, params);
 		req.addListener(this);
 		BThread.addExecService(req);
 	}
@@ -103,29 +103,28 @@ public class ProductsGetter implements Callable<Object>, RequestListener {
 		products = (Map<String, SProduct>) response.data.get("products");
 		
 		if (!countAll) {
-			
 			isDone.set(true);
+			return;
+		}
+		
+
+		if (products.size() > 0) {
+			
+			lastNonZeroPage = currentPage;
+			
+			if (lastZeroPage - lastNonZeroPage == 1 // last Page is equal to page limit
+				|| products.size() < Integer.parseInt(BProp.get("productGetAllLimit"))) {
+				
+				count = ((currentPage - 1) * Integer.parseInt(BProp.get("productGetAllLimit"))) + products.size();
+				isDone.set(true);
+			}
+			else
+				requestPage(getNextPage());
 		}
 		else {
-
-			if (products.size() > 0) {
-				
-				lastNonZeroPage = currentPage;
-				
-				if (lastZeroPage - lastNonZeroPage == 1 // last Page is equal to page limit
-					|| products.size() < Integer.parseInt(BProp.get("productGetAllLimit"))) {
-					
-					count = ((currentPage - 1) * Integer.parseInt(BProp.get("productGetAllLimit"))) + products.size();
-					isDone.set(true);
-				}
-				else
-					requestPage(getNextPage());
-			}
-			else {
-				
-				lastZeroPage = currentPage;
-				requestPage(getNextPage());
-			}
+			
+			lastZeroPage = currentPage;
+			requestPage(getNextPage());
 		}
 	}
 
@@ -133,5 +132,5 @@ public class ProductsGetter implements Callable<Object>, RequestListener {
 	public void statusUpdate(Object object, String status) {}
 
 	@Override
-	public void error(JashException exc, Object parameter) {}
+	public void requestError(JashException exc, Object parameter) {}
 }

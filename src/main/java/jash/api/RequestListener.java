@@ -6,5 +6,5 @@ public interface RequestListener {
 
 	public void response(Response response);
 	public void statusUpdate(Object object, String status);
-	public void error(JashException exc, Object parameter);
+	public void requestError(JashException exc, Object parameter);
 }

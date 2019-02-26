@@ -4,15 +4,15 @@ import java.awt.Container;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import javax.swing.JButton;
-import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
 import javax.swing.JTextField;
 
 import hudgins.bobby.UI.GBC;
-import hudgins.bobby.process.IBProgressMonitor;
 import jash.logic.Search;
+import jash.model.KeySet;
 import jash.ui.MainUI;
 
-public class SearchButton extends JButton implements ActionListener, IBProgressMonitor {
+public class SearchButton extends JButton implements ActionListener {
 	
 	private static final long serialVersionUID = 2616972406855328296L;
 
@@ -28,10 +28,17 @@ public class SearchButton extends JButton implements ActionListener, IBProgressM
 	@Override
 	public void actionPerformed(ActionEvent e) {
 		
-		String query = ((JTextField) MainUI.getJComp("searchTextField")).getText();
-		int storeId = Integer.parseInt(((JMenuItem) MainUI.getJComp("selectedRadioMenuStore")).getActionCommand());
+		if (!KeySet.hasActive()) {
+			MainUI.showMessage("Token not set", "Please select a token to use", JOptionPane.ERROR_MESSAGE);
+			return;
+		}
 		
-		Search.set(storeId, query);
+		String query = ((JTextField) MainUI.getJComp("searchTextField")).getText();
+		
+		if (!isEnabled())
+			return;
+		
+		Search.set(KeySet.getActiveKeySet().getStoreId(), query);
 	}
 
 }

@@ -44,7 +44,7 @@ dependencies {
 mainClassName = "jash.Jash"
 
 run {
-    args = ["C:\\Users\\b.hudgins\\workspace\\shopman"]
+    args = ["/Users/bobby/Shopman"]
 }
 
 jar {

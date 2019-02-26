@@ -16,6 +16,7 @@ import javax.swing.border.EmptyBorder;
 import hudgins.bobby.UI.GBC;
 import jash.logic.Search;
 import jash.ui.MainUI;
+import jash.ui.controllers.SearchDeleteButton;
 import jash.ui.controllers.SearchNextButton;
 import jash.ui.controllers.SearchPreviousButton;
 import jash.ui.controllers.SearchReviseButton;
@@ -33,6 +34,7 @@ public class SearchPaginationPanel extends JPanel {
 		
 		new SearchPreviousButton(this);
 		new SearchNextButton(this);
+		new SearchDeleteButton(this);
 		new SearchReviseButton(this);
 		
 		MainUI.addJComp(parent, this, "searchPaginationPanel", BorderLayout.SOUTH);

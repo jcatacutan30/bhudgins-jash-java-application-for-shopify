@@ -1,16 +1,154 @@
 package jash.model;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import hudgins.bobby.data.BProp;
-import hudgins.bobby.data.Database;
-import jash.helpers.Helper;
+import hudgins.bobby.data.DataQuery;
+import hudgins.bobby.logging.JLog;
 
 public class Product {
+	
+	/*
+	 * Static Properties / Methods
+	 * 
+	 */
+
+	// Map <ProductColorID,  Map<LanguageID, Longest Title>>
+	private static Map<Integer, Map<Integer, String>> titlesCache = new ConcurrentHashMap<>();
+	
+	// Map <LanguageID, Longest Title>
+	public static synchronized Map<Integer, String> getTitles(int productColorId) throws Exception {
+		
+		if (titlesCache.containsKey(productColorId))
+			return titlesCache.get(productColorId);
+		
+		Map<Integer, String> titles = new HashMap<>();
+		
+		String query = "SELECT *"
+				+ " FROM ("
+					+ " SELECT *"
+					+ " FROM `cfxb2b_db`.`keywords`"
+					+ " WHERE ProductColorID = " + productColorId
+					+ " ORDER BY LENGTH(Keyword) DESC"
+				+ " ) AS `tmp`"
+				+ " GROUP BY LanguageID";
+
+		String tmp = BProp.get("mainDatabase");
+		String[] mainDB = tmp.split(";");
+		DataQuery dq = new DataQuery(mainDB[0], mainDB[1], mainDB[2]);
+		
+		try {
+
+			dq.query(query);
+			
+			while (dq.next())
+				titles.put(dq.getInt("LanguageID"), dq.getString("Keyword"));
+			
+			dq.close();
+			
+		} catch (SQLException exc) {
+
+			dq.close();
+			JLog.error(exc.getMessage());
+			JLog.printStackTrace(exc);
+		}
+		
+		if (titles.isEmpty())
+			throw new Exception("No titles available for productColor: " + productColorId);
+		
+		titlesCache.put(productColorId, titles);
+		
+		return titles;
+	}
+	
+	public static String getTitle(int productColorId, int languageId) throws Exception {
+		
+		Map<Integer, String> titles = getTitles(productColorId);
+		
+		if (!titles.containsKey(languageId))
+			throw new Exception("ProductColor Title for " + productColorId + " does not exist for language " + languageId);
+		
+		return titles.get(languageId);
+	}
+	
+	public static Product getBySku(Sku sku) {
+
+		String query = "SELECT * FROM cfxb2b_db.products"
+					+ " WHERE `ProductCode` = '" + sku.getProductCode() + "'";
+
+		String tmp = BProp.get("mainDatabase");
+		String[] mainDB = tmp.split(";");
+		DataQuery dq = new DataQuery(mainDB[0], mainDB[1], mainDB[2]);
+		
+		Product prd = null;
+		
+		try {
+
+			dq.query(query);
+			
+			dq.next();
+			
+			prd = new Product(
+				dq.getInt("ProductID"),
+				dq.getString("ProductCode"),
+				dq.getString("Description"),
+				dq.getBoolean("HasStrawberryImage"),
+				dq.getInt("FeatureImageCount")
+			);
+			
+			dq.close();
+			
+		} catch (SQLException exc) {
+			
+			dq.close();
+			JLog.error(exc.getMessage());
+			JLog.printStackTrace(exc);
+		}
+		
+		return prd;
+	}
+
+	public static List<Product> getAll() {
+
+		String query = "SELECT * FROM cfxb2b_db.products";
+		List<Product> products = new ArrayList<>();
+
+		String tmp = BProp.get("mainDatabase");
+		String[] mainDB = tmp.split(";");
+		DataQuery dq = new DataQuery(mainDB[0], mainDB[1], mainDB[2]);
+		
+		try {
+			
+			dq.query(query);
+			
+			while (dq.next()) {
+				products.add(new Product(dq.getInt("ProductID"), dq.getString("ProductCode"),
+					dq.getString("Description"), dq.getBoolean("HasStrawberryImage"),
+					dq.getInt("FeatureImageCount")));
+			}
+			
+			dq.close();
+			
+		} catch (SQLException exc) {
+
+			dq.close();
+			JLog.error(exc.getMessage());
+			JLog.printStackTrace(exc);
+		}
+		
+		return products;
+	}
+	
+
+	/*
+	 * Non-Static Properties / Methods
+	 * 
+	 */
 	
 	private int id;
 	private String code;
@@ -25,35 +163,6 @@ public class Product {
 		description = desc;
 		strawberry = straw;
 		featureImagesCount = feat;
-	}	
-
-	public static List<Product> getAll() {
-
-		String query = "SELECT * FROM cfxb2b_db.products";
-		List<Product> products = new ArrayList<>();
-		
-		Connection con = null;
-		ResultSet rs = null;
-		
-		try {
-
-			String tmp = BProp.get("mainDatabase");
-			String[] mainDB = tmp.split(";");
-			con = Database.connect(mainDB[0], mainDB[1], mainDB[2]);
-			rs = Database.query(con, query);
-			
-			while (rs.next())
-				products.add(new Product(rs.getInt("ProductID"), rs.getString("ProductCode"), rs.getString("Description"), rs.getBoolean("HasStrawberryImage"), rs.getInt("FeatureImageCount")));
-			
-			Database.close(con, rs);
-			
-		} catch (SQLException e) {
-			
-			Database.close(con, rs);
-			Helper.exit(e);
-		}
-		
-		return products;
 	}
 	
 	public int getId() {

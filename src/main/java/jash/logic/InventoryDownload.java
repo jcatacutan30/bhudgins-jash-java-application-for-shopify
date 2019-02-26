@@ -1,4 +1,4 @@
-package jash.inventory;
+package jash.logic;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -15,10 +15,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import jash.api.entity.SProduct;
 import jash.api.entity.SVariant;
-import jash.generation.ProgressMonitor;
-import jash.logic.ProductsGetter;
 import hudgins.bobby.data.BProp;
+import hudgins.bobby.data.DataQuery;
 import hudgins.bobby.logging.JLog;
+import hudgins.bobby.process.BProgressMonitor;
 import hudgins.bobby.process.BThread;
 import hudgins.bobby.process.IBProgressMonitor;
 import hudgins.bobby.data.Database;
@@ -34,16 +34,14 @@ public class InventoryDownload implements IBProgressMonitor, Callable<Object> {
 	private static List<Future<Object>> futures = new ArrayList<>();
 	private static ConcurrentLinkedQueue<Integer> pagesQueue = new ConcurrentLinkedQueue<>();
 	private static AtomicBoolean isRunning = new AtomicBoolean();
-	
-	private List<IBProgressMonitor> listeners = new ArrayList<>();
+	private static BProgressMonitor bpm;
 	
 	public InventoryDownload(int sid) {
 		storeId = sid;
 	}
 	
-	public void addListener (IBProgressMonitor ibpm) {
-		
-		listeners.add(ibpm);
+	public static void setProgressMonitor (BProgressMonitor progress) {
+		bpm = progress;
 	}
 	
 	private static synchronized void setTotalCount() {
@@ -55,10 +53,16 @@ public class InventoryDownload implements IBProgressMonitor, Callable<Object> {
 			public void done(Object object) {
 				double tmpPageCount = Integer.parseInt(object.toString()) / Integer.parseInt(BProp.get("productGetAllLimit"));
 				totalPages = (int) Math.ceil(tmpPageCount);
-				ProgressMonitor.incrementTotal(totalPages);
+				bpm.incrementProgress(totalPages);
 				for (int i = 1; i <= totalPages; i++)
 					pagesQueue.add(i);
 			}
+
+			@Override
+			public void progressed(int pro, int totPro) { }
+
+			@Override
+			public void done() { }
 		});
 		
 		Future<Object> ftr = BThread.addExecService(pg);
@@ -72,10 +76,10 @@ public class InventoryDownload implements IBProgressMonitor, Callable<Object> {
 	}
 	
 	private static synchronized void startDownloaders() {
-		
+
 		isRunning.set(true);
 		
-		for (int i = 0; i < 10; i++) {
+		for (int i = 0; i < 5; i++) {
 			InventoryDownload id = new InventoryDownload(storeId);
 			futures.add(BThread.addCompService(id));
 		}
@@ -128,9 +132,22 @@ public class InventoryDownload implements IBProgressMonitor, Callable<Object> {
 							+ " `Title` = VALUES(`Title`), `Handle` = VALUES(`Handle`),"
 							+ " `UpdateToken` = VALUES(`UpdateToken`), `ParentID` = VALUES(`ParentID`);";
 	
-				Connection con = Database.connect(mainDB.get(0), mainDB.get(1), mainDB.get(2));
-				Database.dataQuery(con, query, params);
-				Database.close(con);
+				Connection con = null;
+				boolean saveDone = false;
+				
+				while (!saveDone) {
+					try {
+						DataQuery dq = new DataQuery(mainDB.get(0), mainDB.get(1), mainDB.get(2));
+						dq.dataQuery(query, params);
+						dq.close();
+						saveDone = true;
+					} catch (Exception exc) {
+						JLog.printStackTrace(exc);
+						JLog.error("Retrying save...");
+						Database.close(con);
+						BThread.sleepSeconds(3);
+					}
+				}
 			}
 			
 		} catch (Exception e) {
@@ -140,7 +157,7 @@ public class InventoryDownload implements IBProgressMonitor, Callable<Object> {
 		}
 		
 		totalProcessed.getAndIncrement();
-		ProgressMonitor.incrementProgress(1);
+		bpm.incrementProgress(1);
 	}
 	
 	public void deleteOld() throws SQLException {
@@ -155,16 +172,16 @@ public class InventoryDownload implements IBProgressMonitor, Callable<Object> {
 		if (mainDB.size() == 2)
 			mainDB.add("");
 
-		Connection con = Database.connect(mainDB.get(0), mainDB.get(1), mainDB.get(2));
-		Database.dataQuery(con, query);
-		Database.close(con);
+		DataQuery dq = new DataQuery(mainDB.get(0), mainDB.get(1), mainDB.get(2));
+		dq.dataQuery(query);
+		dq.close();
 ;	}
 	
 	public Object call() {
 
 		if (!isRunning.get()) {
-			
-			ProgressMonitor.reset();
+
+			bpm = new BProgressMonitor();
 			updateToken = System.currentTimeMillis() / 1000L;
 
 			JLog.info("Fetching total inventory");
@@ -195,9 +212,6 @@ public class InventoryDownload implements IBProgressMonitor, Callable<Object> {
 				JLog.printStackTrace(exc);
 			}
 			
-			for (IBProgressMonitor ibpm : listeners)
-				ibpm.done();
-			
 			return null;
 		}
 		
@@ -220,4 +234,10 @@ public class InventoryDownload implements IBProgressMonitor, Callable<Object> {
 			BThread.checkFuture(ftr);
 		}
 	}
+
+	@Override
+	public void progressed(int pro, int totPro) { }
+
+	@Override
+	public void done() { }
 }

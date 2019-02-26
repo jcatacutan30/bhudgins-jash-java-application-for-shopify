@@ -1,8 +1,11 @@
-package jash.generation;
+package jash.logic;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import jash.api.AdminVariants;
@@ -11,39 +14,52 @@ import jash.api.Response;
 import jash.entity.ShopifyVariant;
 import jash.helpers.JashException;
 import hudgins.bobby.logging.JLog;
+import hudgins.bobby.process.BProgressMonitor;
 import hudgins.bobby.process.BThread;
 import jash.ui.MainUI;
 import jash.ui.tables.ListingLogTable;
 
-public class VariantsBuilder implements RequestListener, Callable<Object> {
+public class VariantsCreation implements RequestListener, Callable<Object> {
 	
-	private static ConcurrentLinkedQueue<ShopifyVariant> variantQueue = new ConcurrentLinkedQueue<>();
-	private static AtomicBoolean isRunning = new AtomicBoolean(false);
+	protected static ConcurrentLinkedQueue<ShopifyVariant> variantQueue = new ConcurrentLinkedQueue<>();
+	protected static AtomicBoolean isRunning = new AtomicBoolean(false);
+
+	protected static BProgressMonitor bpm;
+	protected static int maxThreads = 30;
 	
-	private static int maxThreads = 30;
+	protected static List<Future<Object>> variantsCreationFutures = new ArrayList<>();
+	
+	public static void setProgressMonitor(BProgressMonitor progress) {
+		bpm = progress;
+	}
 	
 	public static synchronized void addToQueue(ShopifyVariant shopVar) {
+		
+		variantQueue.add(shopVar);
 		
 		if (!isRunning.get()) {
 			
 			isRunning.set(true);
-			
-			for (int ctr = 0; ctr < maxThreads; ctr++)
-				BThread.addCompService(new VariantsBuilder());
+			for (int ctr = 0; ctr < maxThreads; ctr++) {
+				variantsCreationFutures.add(
+					BThread.addCompService(new VariantsCreation())
+				);
+			}
 		}
-		
-		variantQueue.add(shopVar);
 	}
 
 	@Override
 	public Object call() throws Exception {
 
-		while (!ProgressMonitor.isDone()) {
+		int trials = 0;
+		
+		while (trials < 3) {
 			
 			ShopifyVariant shopVar = null;
 			try {
 				shopVar = variantQueue.remove();
 			} catch (NoSuchElementException e) {
+				trials++;
 				BThread.sleepSeconds(1);
 				continue;
 			}
@@ -51,7 +67,8 @@ public class VariantsBuilder implements RequestListener, Callable<Object> {
 				
 			try {
 				
-				AdminVariants req = new AdminVariants(shopVar, shopVar.getProduct().getStoreId());
+				JLog.info("Revising " + shopVar.getLabel());
+				AdminVariants req = new AdminVariants(shopVar);
 				req.addListener(this);
 				req.call();
 
@@ -59,7 +76,11 @@ public class VariantsBuilder implements RequestListener, Callable<Object> {
 
 				ListingLogTable logTable = (ListingLogTable) MainUI.getJComp("listingLogTable");
 				logTable.updateRemarks(shopVar.getProduct().getVariantLabel(), "Error - " + e.getMessage());
+				
+				JLog.error(shopVar.getProduct().getVariantLabel() + " - " + e.getMessage());
 				JLog.printStackTrace(e);
+				
+				bpm.incrementProgress(1);
 			}
 		}
 		
@@ -73,7 +94,9 @@ public class VariantsBuilder implements RequestListener, Callable<Object> {
 		ListingLogTable logTable = (ListingLogTable) MainUI.getJComp("listingLogTable");
 		ShopifyVariant shopVar = (ShopifyVariant) response.data.get("parameter");
 		logTable.incrementRevisedVariant(shopVar.getProductId());
-		ProgressMonitor.incrementProgress(1);
+		bpm.incrementProgress(1);
+		
+		JLog.info("Revised " + shopVar.getLabel());
 	}
 	
 	@Override
@@ -90,10 +113,10 @@ public class VariantsBuilder implements RequestListener, Callable<Object> {
 	}
 
 	@Override
-	public void error(JashException exc, Object parameter) {
+	public void requestError(JashException exc, Object parameter) {
 
 		JLog.error(exc.getMessage());
-		ProgressMonitor.incrementProgress(1);
+		bpm.incrementProgress(1);
 		
 		if (exc.getMessage().equals("Error processing response")) {
 			variantQueue.add((ShopifyVariant) parameter);

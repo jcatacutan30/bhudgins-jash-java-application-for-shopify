@@ -3,19 +3,14 @@ package jash.ui.controllers;
 import java.awt.Container;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.util.Map;
-import java.util.concurrent.Future;
-
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JOptionPane;
 import hudgins.bobby.UI.GBC;
-import jash.generation.Generator;
-import jash.generation.ProcessListener;
-import jash.generation.ProgressMonitor;
-import jash.helpers.JashException;
+import jash.logic.ProductsCreation;
 import hudgins.bobby.logging.JLog;
-import hudgins.bobby.process.BThread;
+import hudgins.bobby.process.BProgressMonitor;
+import hudgins.bobby.process.IBProgressMonitor;
 import jash.model.Brand;
 import jash.model.Device;
 import jash.model.KeySet;
@@ -24,7 +19,7 @@ import jash.model.Product;
 import jash.ui.MainUI;
 import jash.ui.tables.ListingLogTable;
 
-public class GenerateButton extends JButton implements ActionListener, ProcessListener{
+public class GenerateButton extends JButton implements ActionListener, IBProgressMonitor{
 
 	private static final long serialVersionUID = 1L;
 
@@ -45,6 +40,11 @@ public class GenerateButton extends JButton implements ActionListener, ProcessLi
 	@Override
 	public void actionPerformed(ActionEvent e) {
 		
+		if (!KeySet.hasActive()) {
+			MainUI.showMessage("Token not set", "Please select a token to use", JOptionPane.ERROR_MESSAGE);
+			return;
+		}
+		
 		ProductsComboBox productCombo = (ProductsComboBox) MainUI.getJComp("productComboBox");
 		Product product = (Product) productCombo.getSelectedItem();
 		
@@ -59,7 +59,6 @@ public class GenerateButton extends JButton implements ActionListener, ProcessLi
 		JComboBox<Brand> brandCombo = (JComboBox<Brand>) MainUI.getJComp("brandsComboBox");
 		Brand brand = (Brand) brandCombo.getSelectedItem();
 		
-		ProgressMonitor.reset();
 		ListingLogTable logTable = (ListingLogTable) MainUI.getJComp("listingLogTable");
 		logTable.clear();
 		
@@ -70,16 +69,21 @@ public class GenerateButton extends JButton implements ActionListener, ProcessLi
 		deviceCombo.setEnabled(false);
 		lineupCombo.setEnabled(false);
 		brandCombo.setEnabled(false);
+
+		BProgressMonitor bpm = new BProgressMonitor();
+		bpm.addListener(this);
+		bpm.addListener((StatusProgressBar) MainUI.getJComp("statusProgressBar"));
 		
-		Generator gen = new Generator(product.getId(), device.getId(), lineup.getId(), brand.getId(), KeySet.getActiveKeySet().getCountryId());
-		gen.addListener(this); 
-		
-		Future<Object> ftr = BThread.addCompService(gen);
-		BThread.checkFuture(ftr);
+		ProductsCreation.setProgressMonitor(bpm);
+		ProductsCreation.create(
+			product.getId(), device.getId(),
+			lineup.getId(), brand.getId(),
+			KeySet.getActiveKeySet().getCurrencyId()
+		);
 	}
 
 	@Override
-	public void processDone(Map<String, Object> result) {
+	public void done() {
 		
 		JLog.info("Generation Done!");
 		JOptionPane.showMessageDialog(MainUI.frame, "Generation is done!", "ShopMan", JOptionPane.INFORMATION_MESSAGE);
@@ -94,7 +98,7 @@ public class GenerateButton extends JButton implements ActionListener, ProcessLi
 	}
 
 	@Override
-	public void processError(JashException e) {
+	public void error(Exception e) {
 		
 		JLog.error("Generation Error: " + e.getMessage());
 		JOptionPane.showMessageDialog(MainUI.frame, e.getMessage(), "ShopMan", JOptionPane.ERROR_MESSAGE);
@@ -107,4 +111,7 @@ public class GenerateButton extends JButton implements ActionListener, ProcessLi
 		MainUI.getJComp("tokenMenu").setEnabled(true);
 		MainUI.getJComp("actionMenu").setEnabled(true);
 	}
+
+	@Override
+	public void progressed(int pro, int totPro) { }
 }

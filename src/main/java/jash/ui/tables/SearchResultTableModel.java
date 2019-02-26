@@ -9,7 +9,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import javax.swing.table.AbstractTableModel;
 
 import hudgins.bobby.data.ISelectionChangeListener;
-import hudgins.bobby.logging.JLog;
 
 public class SearchResultTableModel extends AbstractTableModel {
 	
@@ -17,6 +16,7 @@ public class SearchResultTableModel extends AbstractTableModel {
 	
 	/*
 	 * Map<SKU, Map<Key, Value>>
+	 * Map<Shopify/Product ID, Map<Key, Value>>
 	 * 
 	 * Keys:
 	 * ShopifyID / Product ID
@@ -24,8 +24,8 @@ public class SearchResultTableModel extends AbstractTableModel {
 	 * Title
 	 * Handle
 	 */
-	private Map<String, Map<String, String>> data = new ConcurrentHashMap<>();
-	private List<String> checkedData = new ArrayList<>();
+	private Map<Long, Map<String, String>> data = new ConcurrentHashMap<>();
+	private List<Long> checkedData = new ArrayList<>();
 	
 	private static final Object dataLock = new Object();
 	private List<ISelectionChangeListener> selectionListeners = new ArrayList<>();
@@ -39,13 +39,14 @@ public class SearchResultTableModel extends AbstractTableModel {
 
 	@Override
 	public int getColumnCount() {
-		return 3;
+		return 4;
 	}
 	
-	public synchronized void clear() {
+	public void clear() {
 		synchronized(dataLock) {
 			data.clear();
 			checkedData.clear();
+			fireTableDataChanged();
 		}
 	}
 	
@@ -59,7 +60,7 @@ public class SearchResultTableModel extends AbstractTableModel {
 			dta.put("Title", ttl);
 			dta.put("Handle", hdl);
 			
-			data.put(sku, dta);
+			data.put(pid, dta);
 		}
 	}
 	
@@ -78,12 +79,14 @@ public class SearchResultTableModel extends AbstractTableModel {
 		
 		switch (columnIndex) {
 		case 0:
-			if (checkedData.contains(dta.get("Sku")))
+			if (checkedData.contains(Long.parseLong(dta.get("ShopifyId"))))
 				return true;
 			return false;
 		case 1:
-			return dta.get("Sku");
+			return dta.get("ShopifyId");
 		case 2:
+			return dta.get("Sku");
+		case 3:
 			return dta.get("Title");
 		default:
 			throw new IndexOutOfBoundsException();	
@@ -94,6 +97,8 @@ public class SearchResultTableModel extends AbstractTableModel {
     public Class<?> getColumnClass(int columnIndex) {
 		if (columnIndex == 0)
 			return Boolean.class;
+		else if (columnIndex == 1)
+			return Long.class;
 		else
 			return String.class;
     }
@@ -114,8 +119,10 @@ public class SearchResultTableModel extends AbstractTableModel {
 		case 0:
 			return "";
 		case 1:
-			return "Sku";
+			return "ID";
 		case 2:
+			return "Sku";
+		case 3:
 			return "Title";
 		default:
 			throw new IndexOutOfBoundsException();	
@@ -128,8 +135,8 @@ public class SearchResultTableModel extends AbstractTableModel {
 			checkedData.clear();
 			
 			if (selected) {
-				for(String sku : data.keySet())
-					checkedData.add(sku);
+				for(Long id : data.keySet())
+					checkedData.add(id);
 			}
 		}
 		
@@ -156,9 +163,9 @@ public class SearchResultTableModel extends AbstractTableModel {
 			dta = (new ArrayList<Map<String, String>>(data.values())).get(rowIndex);
 			
 			if ((Boolean) aValue)
-				checkedData.add(dta.get("Sku"));
+				checkedData.add(Long.parseLong(dta.get("ShopifyId")));
 			else
-				checkedData.remove(dta.get("Sku"));
+				checkedData.remove(Long.parseLong(dta.get("ShopifyId")));
 		}
 
 		fireSelectionChanged();
@@ -174,8 +181,8 @@ public class SearchResultTableModel extends AbstractTableModel {
 		List<Map<String, String>> selections = new ArrayList<>();
 
 		synchronized(dataLock) {
-			for (String sku : checkedData)
-				selections.add(data.get(sku));
+			for (Long id : checkedData)
+				selections.add(data.get(id));
 		}
 		
 		return selections;

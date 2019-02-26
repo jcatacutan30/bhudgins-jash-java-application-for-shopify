@@ -7,22 +7,22 @@ import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.event.MouseListener;
-
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.ScrollPaneConstants;
+import javax.swing.SwingUtilities;
 
 import hudgins.bobby.UI.GBC;
 import hudgins.bobby.logging.JLog;
 import jash.entity.ShopifyProduct;
-import jash.generation.ProductsBuilder;
+import jash.logic.ProductsCreation;
 import jash.ui.MainUI;
 
-public class ListingLogTable extends JTable implements MouseListener {
+public class ListingLogTable extends JTable {
 	
 	private static final long serialVersionUID = 6555963590305671765L;
 	
@@ -77,7 +77,7 @@ public class ListingLogTable extends JTable implements MouseListener {
 					
 					JLog.debug("Retrying: " + rightClickedProduct.getVariantLabel());
 					reset(rightClickedProduct.getProductId());
-					ProductsBuilder.addToQueue(rightClickedProduct);
+					ProductsCreation.addToQueue(rightClickedProduct);
 					
 					// if (rightClickedProduct.getProductId() == 0L)
 						// ProgressMonitor.incrementProgress((5 + rightClickedProduct.getVariants().size()));
@@ -103,8 +103,34 @@ public class ListingLogTable extends JTable implements MouseListener {
 		menuItemCopyURL.addActionListener(atlsr);
 		popupMenu.add(menuItemCopyURL);
 		
+		addMouseListener(new MouseAdapter() {
+			
+			@Override
+			public void mouseClicked(MouseEvent e) {
+	        	processRightClicked(e);
+			}
+
+	        @Override
+	        public void mousePressed(MouseEvent e) {
+	        	processRightClicked(e);
+	        }
+	        
+	        private synchronized void processRightClicked(MouseEvent e) {
+	        	
+	    		if (SwingUtilities.isRightMouseButton(e)) {
+	    			
+	    			int row = rowAtPoint(e.getPoint());
+	    			row = convertRowIndexToModel(row);
+	    			
+	    			setRowSelectionInterval(row, row);
+	    			
+	    			rightClickedProduct = model.getShopProdAt(row);
+	    			rightClickedSelection = (String) model.getValueAt(row, 3);
+	    		}
+	        }
+		});
+
 		setComponentPopupMenu(popupMenu);
-		addMouseListener(this);
 	}
 	
 	public void clear() {
@@ -129,44 +155,5 @@ public class ListingLogTable extends JTable implements MouseListener {
 	
 	public void updateProductId(String label, long prodId) {
 		model.setProductId(label, prodId);
-	}
-
-	@Override
-	public void mouseClicked(MouseEvent e) {
-		
-		// Right click
-		if (e.getButton() == 3) {
-
-			int row = this.rowAtPoint(e.getPoint());
-			row = getRowSorter().convertRowIndexToModel(row);
-			setRowSelectionInterval(row, 0);
-			
-			rightClickedProduct = model.getShopProdAt(row);
-			rightClickedSelection = (String) model.getValueAt(row, 3);
-		}
-	}
-
-	@Override
-	public void mousePressed(MouseEvent e) {
-		// TODO Auto-generated method stub
-		
-	}
-
-	@Override
-	public void mouseReleased(MouseEvent e) {
-		// TODO Auto-generated method stub
-		
-	}
-
-	@Override
-	public void mouseEntered(MouseEvent e) {
-		// TODO Auto-generated method stub
-		
-	}
-
-	@Override
-	public void mouseExited(MouseEvent e) {
-		// TODO Auto-generated method stub
-		
 	}
 }

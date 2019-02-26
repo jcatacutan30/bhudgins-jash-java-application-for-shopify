@@ -1,7 +1,5 @@
 package jash.api;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -10,9 +8,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.IntUnaryOperator;
 
 import hudgins.bobby.data.BProp;
-import hudgins.bobby.data.Database;
+import hudgins.bobby.data.DataQuery;
+import hudgins.bobby.logging.JLog;
 import hudgins.bobby.process.BThread;
-import jash.Jash;
 import jash.model.KeySet;
 
 public class Key implements Callable<Object>{
@@ -138,7 +136,8 @@ public class Key implements Callable<Object>{
 			try {
 				loadKeys();
 			} catch (SQLException e) {
-				Jash.exit(e);
+				JLog.error(e.getMessage());
+				JLog.printStackTrace(e);
 			}
 		}
 		
@@ -151,36 +150,31 @@ public class Key implements Callable<Object>{
 		
 		String tmp = BProp.get("mainDatabase");
 		String[] mainDB = tmp.split(";");
-		
-		Connection con = null;
-		ResultSet rs = null;
+
+		DataQuery dq = new DataQuery(mainDB[0], mainDB[1], mainDB[2]);
 		
 		try {
 			
-			con = Database.connect(mainDB[0], mainDB[1], mainDB[2]);
-			rs = Database.query(con, query);
+			dq.query(query);
 			
 		} catch (SQLException e) {
 			
-			Database.close(con, rs);
+			dq.close();
 			throw e;
 		}
 		
-		while (rs.next()) {
+		while (dq.next()) {
 			
 			keys.add(
 				new Key(
-					rs.getInt("KeyID"),
-					rs.getString("Key"),
-					rs.getString("Password"),
-					rs.getString("StoreURL")
+					dq.getInt("KeyID"),
+					dq.getString("Key"),
+					dq.getString("Password"),
+					dq.getString("URL")
 				)
 			);
 		}
 			
-		Database.close(con, rs);
-		
-		if (keys.isEmpty())
-			Jash.exit(new Exception("No keys available"));
+		dq.close();
 	}
 }

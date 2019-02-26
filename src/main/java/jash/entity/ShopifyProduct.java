@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
-public class ShopifyProduct {
+public class ShopifyProduct implements MetafieldProperty {
 	
 	private String title;
 	private String bodyHtml;
@@ -16,13 +16,16 @@ public class ShopifyProduct {
 
 	private List<ShopifyVariant> variants = new ArrayList<>();
 	private Map<Integer, Long> imageIds = new HashMap<>();
-	private Map<String, String> metafields = new HashMap<>();
 
 	private String variantLabel;
 	private Long productId = 0L;
 	private String handle;
 	
 	private int storeId;
+	private int productColorId;
+	private int deviceId;
+	private int brandId;
+	private int lineupId;
 	
 	private AtomicInteger updatedVariantCount = new AtomicInteger(0);
 	private AtomicInteger retries = new AtomicInteger(0);
@@ -32,13 +35,9 @@ public class ShopifyProduct {
 	public static final int STATUS_ONGOING = 1;
 	public static final int STATUS_DONE = 2;
 
-	public ShopifyProduct(String vLabel, String ttl, String html, String prod, int sId) {
+	public ShopifyProduct(String vLabel) {
 		
 		variantLabel = vLabel;
-		title = ttl;
-		bodyHtml = html;
-		productType = prod;
-		storeId = sId;
 		
 		status = new AtomicInteger(STATUS_PENDING);
 	}
@@ -52,11 +51,6 @@ public class ShopifyProduct {
 				break;
 			}
 		}
-	}
-	
-	public void addMeta(String key, String value) {
-		
-		metafields.put(key, value);
 	}
 	
 	public void addVariant(ShopifyVariant shopVar) {
@@ -81,10 +75,6 @@ public class ShopifyProduct {
 	
 	public void addImageId(Long id) {
 		imageIds.put(imageIds.size(), id);
-	}
-	
-	public Map<String, String> getMeta() {
-		return metafields;
 	}
 	
 	public String getHandle() {
@@ -127,8 +117,17 @@ public class ShopifyProduct {
 		status.set(stats);
 	}
 	
+	public void setTitle(String ttl) {
+		title = ttl.replace("OFFICIAL ", "")
+			.replace("Official ", "");
+	}
+	
 	public String getTitle() {
 		return title;
+	}
+	
+	public void setBodyHtml(String html) {
+		bodyHtml = html;
 	}
 
 	public String getBodyHtml() {
@@ -137,6 +136,10 @@ public class ShopifyProduct {
 
 	public String getVendor() {
 		return vendor;
+	}
+	
+	public void setProductType(String pt) {
+		productType = pt;
 	}
 
 	public String getProductType() {
@@ -153,5 +156,43 @@ public class ShopifyProduct {
 	
 	public Integer getUpdatedVariantCount() {
 		return updatedVariantCount.get();
+	}
+
+	public void setProductColorId(int id) {
+		productColorId = id;
+	}
+	
+	public int getProductColorId() {
+		return productColorId;
+	}
+	
+	public void setDeviceId(int id) {
+		deviceId = id;
+	}
+	
+	public int getDeviceId() {
+		return deviceId;
+	}
+	
+	public void setBrandId(int id) {
+		brandId = id;
+	}
+	
+	public int getBrandId() {
+		return brandId;
+	}
+	
+	public void setLineupId(int id) {
+		lineupId = id;
+	}
+	
+	public int getLineupId() {
+		return lineupId;
+	}
+
+	private Map<String, Map<String, String>> metas = new HashMap<>();
+	@Override
+	public Map<String, Map<String, String>> getMeta() {
+		return metas;
 	}
 }

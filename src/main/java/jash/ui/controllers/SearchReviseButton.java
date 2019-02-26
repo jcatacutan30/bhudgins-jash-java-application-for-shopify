@@ -3,16 +3,15 @@ package jash.ui.controllers;
 import java.awt.Container;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.util.List;
-import java.util.Map;
-
 import javax.swing.JButton;
-import javax.swing.JCheckBox;
+import javax.swing.JOptionPane;
 
 import hudgins.bobby.UI.GBC;
 import hudgins.bobby.data.ISelectionChangeListener;
-import hudgins.bobby.logging.JLog;
+import hudgins.bobby.process.BProgressMonitor;
+import hudgins.bobby.process.BThread;
 import hudgins.bobby.process.IBProgressMonitor;
+import jash.logic.ProductsRevision;
 import jash.logic.Search;
 import jash.ui.MainUI;
 import jash.ui.tables.SearchResultTable;
@@ -29,9 +28,7 @@ public class SearchReviseButton extends JButton implements ActionListener, ISele
 		addActionListener(this);
 		((SearchResultTable) MainUI.getJComp("searchResultTable")).getModel().addCheckChangeListener(this);
 		
-		GBC gbc = new GBC(5, 0);
-		gbc.weightx = 1;
-		gbc.anchor = GBC.EAST;
+		GBC gbc = new GBC(6, 0);
 		gbc.fill = GBC.VERTICAL;
 		
 		MainUI.addJComp(parent, this, "searchReviseButton", gbc);
@@ -40,22 +37,23 @@ public class SearchReviseButton extends JButton implements ActionListener, ISele
 	@Override
 	public void actionPerformed(ActionEvent e) {
 		
-		MainUI.getJComp("searchReviseButton").setEnabled(false);
-		enableControls(false);
+		Search.enableControls(false);
 		
-		JCheckBox jcbar = (JCheckBox) MainUI.getJComp("selectAllResultCheck");
-		if (jcbar.isSelected()) {
-			Search.getAll(this);
-			return;
-		}
+		BProgressMonitor bpm = new BProgressMonitor();
+		bpm.addListener(this);
+		bpm.addListener((StatusProgressBar) MainUI.getJComp("statusProgressBar"));
+
+		ProductsRevision.setProgressMonitor(bpm);
+		ProductsRevision pr = new ProductsRevision();
 		
-		SearchResultTable srt = (SearchResultTable) MainUI.getJComp("searchResultTable");
-		
-		List<Map<String, String>> selections = srt.getModel().getSelectedItems();
-		JLog.debug(Integer.toString(selections.size()));
-		
-		enableControls(true);
-		srt.getModel().fireSelectionChanged();
+		BThread.addCompService(pr);
+	}
+	
+	@Override
+	public void done() {
+
+		JOptionPane.showMessageDialog(this, "Revision Completed", "Revision", JOptionPane.INFORMATION_MESSAGE);
+		Search.enableControls(true);
 	}
 
 	@Override
@@ -65,38 +63,7 @@ public class SearchReviseButton extends JButton implements ActionListener, ISele
 		else
 			setEnabled(false);
 	}
-	
+
 	@Override
-	public void done(Object data) {
-		
-		List<Map<String, String>> selections = (List<Map<String, String>>) data;
-		JLog.debug(Integer.toString(selections.size()));
-
-		enableControls(true);
-
-		SearchResultTable srt = (SearchResultTable) MainUI.getJComp("searchResultTable");
-		srt.getModel().fireSelectionChanged();
-	}
-	
-	private void enableControls(Boolean enabled) {
-
-		if (!enabled) {
-			MainUI.getJComp("searchNextButton").setEnabled(enabled);
-			MainUI.getJComp("searchPreviousButton").setEnabled(enabled);
-			MainUI.getJComp("searchPageTextField").setEnabled(enabled);
-			MainUI.getJComp("selectAllCheck").setEnabled(enabled);
-			MainUI.getJComp("selectAllResultCheck").setEnabled(enabled);
-		}
-		else {
-			Search.checkControls();
-		}
-
-		MainUI.getJComp("searchReviseButton").setEnabled(enabled);
-		MainUI.getJComp("searchResultTable").setEnabled(enabled);
-		MainUI.getJComp("searchButton").setEnabled(enabled);
-		MainUI.getJComp("searchTextField").setEnabled(enabled);
-		MainUI.getJComp("storeMenu").setEnabled(enabled);
-		MainUI.getJComp("actionMenu").setEnabled(enabled);
-		MainUI.getJComp("searchResultTable").setEnabled(enabled);
-	}
+	public void progressed(int pro, int totPro) { }
 }

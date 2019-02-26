@@ -1,7 +1,6 @@
 package jash.api;
 
 import java.io.BufferedReader;
-import java.io.IOException;
 import java.io.InputStreamReader;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -9,8 +8,8 @@ import java.util.Base64;
 import java.util.Base64.Encoder;
 import java.util.concurrent.Callable;
 
+import org.apache.http.HttpException;
 import org.apache.http.HttpResponse;
-import org.apache.http.client.ClientProtocolException;
 import org.apache.http.client.HttpClient;
 import org.apache.http.client.config.CookieSpecs;
 import org.apache.http.client.config.RequestConfig;
@@ -22,12 +21,10 @@ import org.apache.http.entity.StringEntity;
 import org.apache.http.impl.client.HttpClientBuilder;
 import org.apache.http.impl.client.HttpClients;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.util.List;
-import jash.helpers.Helper;
 import jash.helpers.JashException;
 import hudgins.bobby.logging.JLog;
 import hudgins.bobby.process.BThread;
@@ -37,7 +34,6 @@ public abstract class AbstractRequest implements Callable<Object>{
 	protected ApiAction action;
 	
 	protected String host;
-	protected Integer storeId;
 	protected Object parameter;
 	private Key key;
 	
@@ -51,16 +47,13 @@ public abstract class AbstractRequest implements Callable<Object>{
 	
 	public static HttpClientBuilder httpClientBuilder = HttpClientBuilder.create();
 	
-	public AbstractRequest(ApiAction act, int sId, Object param) {
+	public AbstractRequest(ApiAction act, Object param) {
 		
 		action = act;
 		parameter = param;
-		storeId = sId;
-		// key = Throttle.getKey();
 		
 		try {
-			// host = key.getURL() + action.api.category + Helper.SH + action.api;
-			host = action.api.category + Helper.SH + action.api;
+			host = action.api.category + "/" + action.api;
 		}
 		catch (Exception e){
 			
@@ -72,7 +65,7 @@ public abstract class AbstractRequest implements Callable<Object>{
 		listeners.add(listener);
 	}
 	
-	protected abstract void setUriRequest() throws JashException;
+	protected abstract void setUriRequest(String domain) throws JashException;
 	
 	protected abstract void setHost();
 	
@@ -80,7 +73,7 @@ public abstract class AbstractRequest implements Callable<Object>{
 	
 	protected abstract void setResponse(Response response);
 	
-	public Object call() {
+	public Object call() throws Exception {
 		
 		setHost();
 		setJsonData();
@@ -88,18 +81,35 @@ public abstract class AbstractRequest implements Callable<Object>{
 		while (true) {
 
 			try {
+				
 				startRequest();
+				
 			} catch (Exception exc) {
-				JLog.error(exc.getMessage());
-				JLog.printStackTrace(exc);
-				setStatus(exc.getMessage() + " Retrying...");
-				BThread.sleepSeconds(1);
-				continue;
+				
+				if (exc instanceof NullPointerException)
+					throw exc;
+				
+				if (exc.getMessage().contains("Error: 404"))
+					throw new Exception("Item does not exist");
+				
+				else {
+					
+					setStatus(exc.getMessage() + " Retrying...");
+					BThread.sleepSeconds(2);
+					continue;
+				}
+				
 			}
 			
+			if (response.getResponseString().length() < 1) {
+				Exception exc = new Exception("Empty Response");
+				JLog.printStackTrace(exc);
+				throw exc;
+			}
 
 			JsonNode root = response.getJsonNode();
 			JsonNode errorNode = root.path("errors");
+			
 			if (!errorNode.isMissingNode()) {
 				setStatus(errorNode.asText() + ". Retrying...");
 				BThread.sleepSeconds(1);
@@ -108,7 +118,8 @@ public abstract class AbstractRequest implements Callable<Object>{
 
 			try {
 				setResponse(response);
-			} catch (Exception exc) {
+			}
+			catch (Exception exc) {
 				JLog.error(exc.getMessage());
 				JLog.printStackTrace(exc);
 				setStatus(exc.getMessage() + " Retrying...");
@@ -133,11 +144,10 @@ public abstract class AbstractRequest implements Callable<Object>{
 		return "Basic " + new String(encoder.encode(auth.getBytes()));
 	}
 	
-	protected void startRequest() throws ClientProtocolException, JsonProcessingException, IOException, SQLException, JashException {
+	protected void startRequest() throws Exception {
 
 		key = Key.getAvailableKey();
-		host = key.getURL() + host;
-		setUriRequest();
+		setUriRequest(key.getURL());
 		
 		String auth = getAuthorization(key);
 		uriRequest.setHeader("Authorization", auth);
@@ -152,61 +162,86 @@ public abstract class AbstractRequest implements Callable<Object>{
 			else if (uriRequest instanceof HttpPut)
 				((HttpPut) uriRequest).setEntity(entity);
 		}
-
-		
-		// HttpClient httpClient = httpClientBuilder.build();
-		HttpClient httpClient = HttpClients.custom()
-		        .setDefaultRequestConfig(RequestConfig.custom()
-		            .setCookieSpec(CookieSpecs.STANDARD).build())
-		        .build();
 		
 		
 		HttpResponse httpResponse = null;
 		Boolean requestOk = false;
+		int retries = 0;
 		
 		while (!requestOk) {
 			
 			try {
+
+				HttpClient httpClient = HttpClients.custom()
+				        .setDefaultRequestConfig(RequestConfig.custom()
+				            .setCookieSpec(CookieSpecs.STANDARD).build())
+				        .build();
 				
 				httpResponse = httpClient.execute(uriRequest);
+
+				
+				if (httpResponse.getStatusLine().getStatusCode() > 303)
+					throw new HttpException("Error: " + httpResponse.getStatusLine().getStatusCode()
+							+ " - " + httpResponse.getStatusLine().getReasonPhrase());
+				
 				requestOk = true;
 				
-			} catch (IOException e) {
+			} catch (Exception e) {
+				
+				if (retries == 2)
+					throw e;
+				
+				retries++;
 
-				setStatus("Retry after 3s");
+				JLog.error(e.getMessage() + " - Retrying...");
+				setStatus("Retrying...");
 				BThread.sleepSeconds(3);
 			}
 		}
 		
-		BufferedReader rd = new BufferedReader(
-	        new InputStreamReader(httpResponse.getEntity().getContent()));
-
 		StringBuffer result = new StringBuffer();
 		
-		String line = "";
-		while ((line = rd.readLine()) != null)
-			result.append(line);
-				
-		String responseString = result.toString();
+		try {
+			
+			InputStreamReader isr = new InputStreamReader(httpResponse.getEntity().getContent());
+			BufferedReader rd = new BufferedReader(isr);
+			
+			String line;
+			while ((line = rd.readLine()) != null)
+				result.append(line);
+			
+			line = null;
+			rd.close();
+			isr.close();
+			
+		} catch (Exception exc) {
+			
+			JLog.printStackTrace(exc);
+			JLog.debug("Retrying...");
+			BThread.sleepSeconds(3);
+			startRequest();
+			return;
+		}
 		
 		try {
 
-			// setStatus("Response object");
-			response = new Response(action, responseString);
-			// setStatus("Response objectdone");
+			response = new Response(action, result.toString());
+			result = null;
 			
-		} catch (JashException e) {
-			
-			setStatus("Error " + e.getMessage());
+		} catch (Exception e) {
 			
 			if (e.getMessage().equals("Server: Something went wrong")) {
 				
 				BThread.sleepMilliseconds(100);
 				startRequest();
-				return;
 			}
-			
+
 			JLog.error(e.getMessage());
+			JLog.printStackTrace(e);
+			
+			setStatus("Error " + e.getMessage());
+			
+			return;
 		}
 		
 		response.data.put("requestName", requestName);

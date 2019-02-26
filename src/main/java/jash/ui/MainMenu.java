@@ -14,9 +14,11 @@ import javax.swing.JMenuItem;
 import javax.swing.JRadioButtonMenuItem;
 
 import hudgins.bobby.logging.JLog;
+import jash.logic.Search;
 import jash.model.KeySet;
 import jash.model.Store;
 import jash.ui.containers.PanelManager;
+import jash.ui.controllers.SearchButton;
 
 public class MainMenu extends JMenuBar {
 
@@ -30,7 +32,6 @@ public class MainMenu extends JMenuBar {
 		actionMenu();
 		addSeparator();
 		
-		storeMenu();
 		tokenMenu();
 	}
 	
@@ -82,45 +83,17 @@ public class MainMenu extends JMenuBar {
 		group.add(search);
 		menu.add(search);
 		
+		JRadioButtonMenuItem pages = new JRadioButtonMenuItem("Pages");
+		pages.setActionCommand(PanelManager.PANEL_PAGES);
+		pages.addActionListener(al);
+		group.add(pages);
+		menu.add(pages);
+		
 		JRadioButtonMenuItem other = new JRadioButtonMenuItem("Other");
 		other.setActionCommand(PanelManager.PANEL_OTHERS);
 		other.addActionListener(al);
 		group.add(other);
 		menu.add(other);
-	}
-	
-	private void storeMenu() {
-		
-		JMenu menu = new JMenu("Store");
-		MainUI.registerJComp(menu, "storeMenu");
-		add(menu);
-		
-		ActionListener al = new ActionListener() {
-			@Override
-			public void actionPerformed(ActionEvent e) {
-				
-				JMenuItem jmi = (JMenuItem) e.getSource();
-				int storeId = Integer.parseInt(jmi.getActionCommand());
-				
-				MainUI.registerJComp(jmi, "selectedRadioMenuStore");
-				menu.setText("Store: " + Store.getById(storeId).getDescription());
-			}
-		};
-		
-		boolean first = true;
-
-		for(Store store : Store.getAll()) {
-			
-			JMenuItem smenu = new JMenuItem(store.getDescription());
-			smenu.setActionCommand(Integer.toString(store.getId()));
-			smenu.addActionListener(al);
-			menu.add(smenu);
-			
-			if (first) {
-				first = false;
-				smenu.doClick();
-			}
-		}
 	}
 	
 	private void tokenMenu() {
@@ -147,7 +120,16 @@ public class MainMenu extends JMenuBar {
 				JMenuItem jmi = (JMenuItem) e.getSource();
 				
 				int keysetId = Integer.parseInt(jmi.getActionCommand());
+				KeySet prev = KeySet.getActiveKeySet();
 				KeySet.setActiveKeySet(keysetId);
+				
+				if (PanelManager.getActivePanel().equals(PanelManager.PANEL_SEARCH)) {
+					
+					if (KeySet.getActiveKeySet() != null && prev != null && prev.getStoreId() != KeySet.getActiveKeySet().getStoreId()) {
+						Search.clear();
+						((SearchButton) MainUI.getJComp("searchButton")).doClick();
+					}
+				}
 				
 				MainUI.registerJComp(jmi, "selectedRadioMenuToken");
 				menu.setText("Token: " + KeySet.getActiveKeySet().getName());
@@ -171,7 +153,7 @@ public class MainMenu extends JMenuBar {
 					
 					if (first) {
 						first = false;
-						smenu.doClick();
+						// smenu.doClick();
 					}
 				}
 			}

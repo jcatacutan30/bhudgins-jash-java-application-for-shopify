@@ -9,6 +9,7 @@ import hudgins.bobby.UI.GBC;
 import jash.ui.MainUI;
 import jash.ui.controllers.CreatePhoneCollectionsButton;
 import jash.ui.controllers.InventoryDownloadButton;
+import jash.ui.controllers.UpdateStoreMetafieldsButton;
 
 public class OthersPanel extends JPanel{
 
@@ -20,6 +21,7 @@ public class OthersPanel extends JPanel{
 	
 		new InventoryDownloadButton(this);
 		new CreatePhoneCollectionsButton(this);
+		new UpdateStoreMetafieldsButton(this);
 
 		GBC c = new GBC(0, 1);
 		c.weighty = 1;

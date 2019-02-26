@@ -3,18 +3,17 @@ package jash;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
-import javax.swing.UIManager;
-
 import org.apache.commons.lang3.SystemUtils;
 
 import hudgins.bobby.data.BProp;
 import hudgins.bobby.logging.JLog;
-import jash.helpers.Helper;
 import jash.ui.MainUI;
 
-public class Jash extends Helper {
+public class Jash {
 	
 	public static void main(String[] args) {
+		
+		JLog.setLevel(JLog.LEVEL_FINE);
 
 		try {
 			

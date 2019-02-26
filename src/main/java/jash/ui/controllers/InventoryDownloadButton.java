@@ -6,9 +6,10 @@ import java.awt.event.ActionListener;
 import javax.swing.JButton;
 
 import hudgins.bobby.UI.GBC;
-import jash.inventory.InventoryDownload;
+import jash.logic.InventoryDownload;
 import jash.model.KeySet;
 import hudgins.bobby.logging.JLog;
+import hudgins.bobby.process.BProgressMonitor;
 import hudgins.bobby.process.BThread;
 import hudgins.bobby.process.IBProgressMonitor;
 import jash.ui.MainUI;
@@ -34,9 +35,13 @@ public class InventoryDownloadButton extends JButton implements ActionListener, 
 		
 		int storeId = KeySet.getActiveKeySet().getStoreId();
 		
+		BProgressMonitor bpm = new BProgressMonitor();
+		bpm.addListener(this);
+		bpm.addListener((StatusProgressBar) MainUI.getJComp("statusProgressBar"));
+		
+		InventoryDownload.setProgressMonitor(bpm);
 		InventoryDownload dl = new InventoryDownload(storeId);
-		dl.addListener(this);
-		dl.addListener((StatusProgressBar) MainUI.getJComp("statusProgressBar"));
+		
 		BThread.addExecService(dl);
 	}
 
@@ -50,4 +55,7 @@ public class InventoryDownloadButton extends JButton implements ActionListener, 
 		
 		JLog.info("Done!");
 	}
+
+	@Override
+	public void progressed(int pro, int totPro) { }
 }
